@@ -47,11 +47,11 @@ test.each([false, true])(
   },
 )
 
-/** Runs the injected helper against a minimal fake DOM. */
-function insertCss(
-  code: string,
-  { constructable }: { constructable: boolean },
-) {
+/**
+ * A minimal fake DOM. Each `insert` redeclares and runs the injected helper,
+ * like a bundle evaluated again in the same document.
+ */
+function fakePage({ constructable }: { constructable: boolean }) {
   const styleTags: { children: string[] }[] = []
   class FakeSheet {
     text = ''
@@ -62,6 +62,7 @@ function insertCss(
   const document: Record<string, any> = {
     head: {
       appendChild: (node: { children: string[] }) => styleTags.push(node),
+      getElementsByTagName: () => styleTags,
     },
     createElement: () => ({
       children: [] as string[],
@@ -76,27 +77,47 @@ function insertCss(
     document,
     CSSStyleSheet: constructable ? FakeSheet : undefined,
   })
-  vm.runInContext(
-    `${insertCssHelper}\n__insertCSS(${JSON.stringify(code)})`,
-    context,
-  )
   return {
-    adopted: (document.adoptedStyleSheets ?? []).map(
-      (sheet: FakeSheet) => sheet.text,
-    ),
-    styleTags: styleTags.map((tag) => tag.children.join('')),
+    insert(code: string) {
+      vm.runInContext(
+        `${insertCssHelper}\n__insertCSS(${JSON.stringify(code)})`,
+        context,
+      )
+    },
+    removeAll() {
+      styleTags.length = 0
+      if (constructable) document.adoptedStyleSheets = Object.freeze([])
+    },
+    read() {
+      return {
+        adopted: (document.adoptedStyleSheets ?? []).map(
+          (sheet: FakeSheet) => sheet.text,
+        ),
+        styleTags: styleTags.map((tag) => tag.children.join('')),
+      }
+    },
   }
 }
 
+/** Runs the injected helper once per entry in `codes` on one fake page. */
+function insertCss(
+  codes: string[],
+  { constructable }: { constructable: boolean },
+) {
+  const page = fakePage({ constructable })
+  codes.forEach((code) => page.insert(code))
+  return page.read()
+}
+
 test('adopts a constructable stylesheet, which CSP style-src does not block', () => {
-  expect(insertCss('a{color:red}', { constructable: true })).toEqual({
+  expect(insertCss(['a{color:red}'], { constructable: true })).toEqual({
     adopted: ['a{color:red}'],
     styleTags: [],
   })
 })
 
 test('falls back to a <style> element without adoptedStyleSheets', () => {
-  expect(insertCss('a{color:red}', { constructable: false })).toEqual({
+  expect(insertCss(['a{color:red}'], { constructable: false })).toEqual({
     adopted: [],
     styleTags: ['a{color:red}'],
   })
@@ -104,8 +125,46 @@ test('falls back to a <style> element without adoptedStyleSheets', () => {
 
 test('falls back to a <style> element for @import, which replaceSync drops', () => {
   const code = '@import url(x.css);a{color:red}'
-  expect(insertCss(code, { constructable: true })).toEqual({
+  expect(insertCss([code], { constructable: true })).toEqual({
     adopted: [],
     styleTags: [code],
   })
 })
+
+test.each([
+  ['an adopted stylesheet', 'a{color:red}', true],
+  ['a <style> element', 'a{color:red}', false],
+  ['an @import <style> element', '@import url(x.css);a{color:red}', true],
+] as const)(
+  'applies the same CSS once when the bundle is evaluated again (%s)',
+  (_, code, constructable) => {
+    expect(insertCss([code, code, code], { constructable })).toEqual(
+      insertCss([code], { constructable }),
+    )
+  },
+)
+
+test.each([true, false])(
+  'applies each distinct CSS string (constructable: %s)',
+  (constructable) => {
+    const { adopted, styleTags } = insertCss(
+      ['a{color:red}', 'b{color:blue}'],
+      { constructable },
+    )
+    expect(constructable ? adopted : styleTags).toEqual([
+      'a{color:red}',
+      'b{color:blue}',
+    ])
+  },
+)
+
+test.each([true, false])(
+  'applies the CSS again once it has been removed (constructable: %s)',
+  (constructable) => {
+    const page = fakePage({ constructable })
+    page.insert('a{color:red}')
+    page.removeAll()
+    page.insert('a{color:red}')
+    expect(page.read()).toEqual(insertCss(['a{color:red}'], { constructable }))
+  },
+)
