@@ -26,20 +26,20 @@ function __insertCSS(code) {
   ) {
     try {
       var sheets = document.adoptedStyleSheets
-      for (i = 0; i < sheets.length; i++) if (sheets[i].__insertedCSS === code) return
+      for (i = 0; i < sheets.length; i++) if (sheets[i].__bcss === code) return
       var sheet = new CSSStyleSheet()
       sheet.replaceSync(code)
-      sheet.__insertedCSS = code
+      sheet.__bcss = code
       document.adoptedStyleSheets = sheets.concat(sheet)
       return
     } catch (e) {}
   }
   var head = document.head || document.getElementsByTagName('head')[0]
   var styles = head.getElementsByTagName('style')
-  for (i = 0; i < styles.length; i++) if (styles[i].__insertedCSS === code) return
+  for (i = 0; i < styles.length; i++) if (styles[i].__bcss === code) return
   var style = document.createElement('style')
   style.type = 'text/css'
-  style.__insertedCSS = code
+  style.__bcss = code
   head.appendChild(style)
   ;style.styleSheet ? (style.styleSheet.cssText = code) : style.appendChild(document.createTextNode(code))
 }
