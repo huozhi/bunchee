@@ -1,4 +1,6 @@
 import type { Plugin } from 'rollup'
+import { createHash } from 'node:crypto'
+import { relative, sep } from 'node:path'
 import CleanCSS from 'clean-css'
 import { type FilterPattern, createFilter } from '@rollup/pluginutils'
 
@@ -9,11 +11,15 @@ const helpers = {
     // 'unsafe-inline' in style-src does not block it, and no nonce is needed.
     // replaceSync drops @import rules, so CSS using them, and environments
     // without adoptedStyleSheets, fall back to a <style> element.
+    // A bundle can be evaluated more than once in one document (Jest
+    // automocks and resetModules, HMR, duplicate copies of a package), so
+    // each sheet or <style> records the ID of the package stylesheet revision.
     // The helper is injected after transpilation: keep it ES5.
     // have to assign r.type = 'text/css' to make it work in Safari
     global: `\
-function __insertCSS(code) {
+function __insertCSS(code, id) {
   if (!code || typeof document == 'undefined') return
+  var i
   if (
     code.indexOf('@import') < 0 &&
     typeof CSSStyleSheet == 'function' &&
@@ -21,21 +27,27 @@ function __insertCSS(code) {
     'replaceSync' in CSSStyleSheet.prototype
   ) {
     try {
+      var sheets = document.adoptedStyleSheets
+      for (i = 0; id && i < sheets.length; i++) if (sheets[i].__bcss === id) return
       var sheet = new CSSStyleSheet()
       sheet.replaceSync(code)
-      document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet)
+      sheet.__bcss = id
+      document.adoptedStyleSheets = sheets.concat(sheet)
       return
     } catch (e) {}
   }
   var head = document.head || document.getElementsByTagName('head')[0]
+  var styles = head.getElementsByTagName('style')
+  for (i = 0; id && i < styles.length; i++) if (styles[i].__bcss === id) return
   var style = document.createElement('style')
   style.type = 'text/css'
+  style.__bcss = id
   head.appendChild(style)
   ;style.styleSheet ? (style.styleSheet.cssText = code) : style.appendChild(document.createTextNode(code))
 }
 `,
-    create(code: string) {
-      return `__insertCSS(${JSON.stringify(code)});`
+    create(code: string, id?: string) {
+      return `__insertCSS(${JSON.stringify(code)}${id ? `, ${JSON.stringify(id)}` : ''});`
     },
   },
   cssAssertionImport: {
@@ -58,6 +70,9 @@ function minify(code: string) {
 }
 
 export function inlineCss(options: {
+  cwd?: string
+  packageName?: string
+  packageVersion?: string
   skip?: boolean
   exclude?: FilterPattern
 }): Plugin {
@@ -73,9 +88,25 @@ export function inlineCss(options: {
         if (!filter(id)) return
         if (options.skip) return ''
         const cssCode = minify(code)
+        // Without a package identity, independent builds can have the same
+        // relative path and CSS. Preserve insertion order in that case.
+        const styleId =
+          options.packageName && options.cwd
+            ? createHash('sha256')
+                .update(
+                  JSON.stringify([
+                    options.packageName,
+                    options.packageVersion,
+                    relative(options.cwd, id).split(sep).join('/'),
+                    cssCode,
+                  ]),
+                )
+                .digest('hex')
+                .slice(0, 24)
+            : undefined
         cssIds.add(id)
         return {
-          code: helpers.cssImport.create(cssCode),
+          code: helpers.cssImport.create(cssCode, styleId),
           map: { mappings: '' },
         }
       },

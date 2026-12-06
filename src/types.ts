@@ -98,6 +98,7 @@ type BundleConfig = {
 }
 
 type PackageMetadata = {
+  version?: string
   sideEffects?: boolean | string[]
   name?: string
   main?: string

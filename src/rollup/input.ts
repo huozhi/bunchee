@@ -342,7 +342,12 @@ export async function buildInputConfig(
           ...commonPlugins,
           preserveDirectives(),
           aliasPlugin,
-          inlineCss({ exclude: /node_modules/ }),
+          inlineCss({
+            cwd,
+            packageName: pkg.name,
+            packageVersion: pkg.version,
+            exclude: /node_modules/,
+          }),
           rawContent({ exclude: /node_modules/ }),
           buildContext.mode.nativeAddonPlugin(),
           binSources.size > 0 && prependShebang(binSources),
