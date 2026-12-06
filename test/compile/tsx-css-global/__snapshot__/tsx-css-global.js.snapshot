@@ -1,5 +1,5 @@
 'use client';
-function __insertCSS(code) {
+function __insertCSS(code, id) {
   if (!code || typeof document == 'undefined') return
   var i
   if (
@@ -10,20 +10,20 @@ function __insertCSS(code) {
   ) {
     try {
       var sheets = document.adoptedStyleSheets
-      for (i = 0; i < sheets.length; i++) if (sheets[i].__bcss === code) return
+      for (i = 0; id && i < sheets.length; i++) if (sheets[i].__bcss === id) return
       var sheet = new CSSStyleSheet()
       sheet.replaceSync(code)
-      sheet.__bcss = code
+      sheet.__bcss = id
       document.adoptedStyleSheets = sheets.concat(sheet)
       return
     } catch (e) {}
   }
   var head = document.head || document.getElementsByTagName('head')[0]
   var styles = head.getElementsByTagName('style')
-  for (i = 0; i < styles.length; i++) if (styles[i].__bcss === code) return
+  for (i = 0; id && i < styles.length; i++) if (styles[i].__bcss === id) return
   var style = document.createElement('style')
   style.type = 'text/css'
-  style.__bcss = code
+  style.__bcss = id
   head.appendChild(style)
   ;style.styleSheet ? (style.styleSheet.cssText = code) : style.appendChild(document.createTextNode(code))
 }

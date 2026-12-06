@@ -78,10 +78,12 @@ function fakePage({ constructable }: { constructable: boolean }) {
     CSSStyleSheet: constructable ? FakeSheet : undefined,
   })
   return {
+    run(script: string) {
+      vm.runInContext(script, context)
+    },
     insert(code: string) {
-      vm.runInContext(
-        `${insertCssHelper}\n__insertCSS(${JSON.stringify(code)})`,
-        context,
+      this.run(
+        `${insertCssHelper}\n__insertCSS(${JSON.stringify(code)}, ${JSON.stringify(code)})`,
       )
     },
     removeAll() {
@@ -166,5 +168,49 @@ test.each([true, false])(
     page.removeAll()
     page.insert('a{color:red}')
     expect(page.read()).toEqual(insertCss(['a{color:red}'], { constructable }))
+  },
+)
+
+test.each([true, false])(
+  'preserves cascade order across independent bundles (constructable: %s)',
+  async (constructable) => {
+    const page = fakePage({ constructable })
+    const red = 'a{color:red}'
+    const blue = 'a{color:#00f}'
+    async function build(
+      packageName: string | undefined,
+      file: string,
+      css: string,
+    ) {
+      const bundle = await rollup({
+        input: file,
+        plugins: [
+          { name: 'fixture', resolveId: () => file, load: () => css },
+          inlineCss({ cwd: '/src', packageName }),
+        ],
+      })
+      try {
+        const { output } = await bundle.generate({ format: 'es' })
+        return output[0].code
+      } finally {
+        await bundle.close()
+      }
+    }
+    const a = await build('a', '/src/style.css', red)
+    const b = await build('b', '/src/style.css', blue)
+    const c = await build('c', '/src/style.css', red)
+    const sibling = await build('a', '/src/other.css', red)
+    const anonymous = await build(undefined, '/src/style.css', red)
+    for (const script of [a, b, c, a, sibling, anonymous, anonymous])
+      page.run(script)
+    const { adopted, styleTags } = page.read()
+    expect(constructable ? adopted : styleTags).toEqual([
+      red,
+      blue,
+      red,
+      red,
+      red,
+      red,
+    ])
   },
 )
