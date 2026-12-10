@@ -8,7 +8,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      pull-requests: read
       id-token: write
     concurrency:
       group: npm-publish
@@ -29,13 +30,48 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
 
-      - name: Determine npm tag
-        id: npm_tag
-        run: node -p "'tag=' + (require('./package.json').version.match(/-(alpha|beta|rc)(?:[.-]|$)/)?.[1] || 'latest')" >> "$GITHUB_OUTPUT"
+      # Each step below is skipped when its work is already done,
+      # so a run that failed partway can be re-run safely.
+      - name: Determine release state
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          npm_tag=$(node -p "require('./package.json').version.match(/-(alpha|beta|rc)(?:[.-]|$)/)?.[1] || 'latest'")
+          {
+            echo "version=$version"
+            echo "npm_tag=$npm_tag"
+            if npm view "$name@$version" version >/dev/null 2>&1; then echo "npm_published=true"; else echo "npm_published=false"; fi
+            if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then echo "tag_exists=true"; else echo "tag_exists=false"; fi
+            if gh release view "v$version" >/dev/null 2>&1; then echo "release_exists=true"; else echo "release_exists=false"; fi
+          } >> "$GITHUB_OUTPUT"
 
       # prepublishOnly builds the package before publishing.
       - name: Publish current version
+        if: steps.release.outputs.npm_published != 'true'
         run: npm publish --tag "$NPM_TAG" --access public
         env:
-          NPM_TAG: ${{ steps.npm_tag.outputs.tag }}
+          NPM_TAG: ${{ steps.release.outputs.npm_tag }}
           NPM_CONFIG_PROVENANCE: true
+
+      # A tag pushed with GITHUB_TOKEN does not trigger other workflows,
+      # so the tag and the GitHub release are created here directly.
+      - name: Push git tag
+        if: steps.release.outputs.tag_exists != 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+
+      - name: Publish GitHub release
+        if: steps.release.outputs.release_exists != 'true'
+        uses: release-drafter/release-drafter@v7.3.0
+        with:
+          publish: true
+          tag: v${{ steps.release.outputs.version }}
+          name: v${{ steps.release.outputs.version }}
+          version: ${{ steps.release.outputs.version }}
+          prerelease: ${{ steps.release.outputs.npm_tag != 'latest' }}
