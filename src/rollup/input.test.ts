@@ -48,5 +48,5 @@ test('JS graphs leave declaration plugin initialization to the DTS graph', async
     inputs,
   )
   expect(context.pluginContext.dtsPlugin).toBeDefined()
-  expect(config.plugins).toContain(await context.pluginContext.dtsPlugin)
+  expect(config.plugins).toContain(context.pluginContext.dtsPlugin)
 })

@@ -12,7 +12,7 @@ const distDir = path.join(dir, 'dist')
 const PROFILE_PREFIX = 'BUNCHEE_PROFILE '
 
 describe('integration - dts-program-reuse', () => {
-  it('reuses a broad declaration Program for a private entry graph', async () => {
+  it('emits the declarations of every graph in one compiler run', async () => {
     await removeDirectory(distDir)
     const result = await executeBunchee(['--cwd', dir], {
       env: { PROFILE: '1' },
@@ -33,17 +33,13 @@ describe('integration - dts-program-reuse', () => {
     ])
     expect(contents['_shared.d.ts']).toContain(`type Shared = {`)
 
-    const programEvents = result.stdout
+    // Both declaration graphs read from one compiler run.
+    const emitEvents = result.stdout
       .split('\n')
       .filter((line) => line.startsWith(PROFILE_PREFIX))
       .map((line) => JSON.parse(line.slice(PROFILE_PREFIX.length)))
-      .filter((event) => event.phase === 'dts.program')
+      .filter((event) => event.phase === 'dts.emit')
 
-    expect(programEvents).toHaveLength(2)
-    expect(programEvents.map((event) => event.details.inputs)).toEqual([2, 1])
-    expect(programEvents.map((event) => event.details.reused)).toEqual([
-      false,
-      true,
-    ])
+    expect(emitEvents).toHaveLength(1)
   }, 120_000)
 })

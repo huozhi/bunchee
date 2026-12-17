@@ -25,7 +25,9 @@ describe('integration - no-clean flag', () => {
     const distFiles = ['index.js', 'index.d.ts']
     await assertContainFiles(distDir, distFiles)
     await assertFilesContent(distDir, {
-      'index.d.ts': 'declare const _default: () => string;',
+      // TypeScript 7 declares the arrow function as a function.
+      'index.d.ts':
+        /declare (const _default: \(\) => string|function _default\(\): string);/,
     })
 
     await assertContainFiles(distDir, distFiles.concat(['no-clean.json']))

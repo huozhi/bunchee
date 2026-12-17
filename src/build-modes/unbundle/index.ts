@@ -108,11 +108,6 @@ export function createUnbundleMode(options: BundleConfig): BuildMode {
       getConditionSuffix(target),
     ],
     oneOutputPerSource: true,
-    // Preserved declaration files keep their imports, so the DTS plugin must
-    // resolve tsconfig `paths` aliases (`@utils/x`) to rewrite them into
-    // relative specifiers. With an auto-discovered tsconfig the plugin is not
-    // handed the file, so pass the resolved options through explicitly.
-    declarationOptions: (compilerOptions) => compilerOptions,
     inputPlugins() {
       return [unbundleOutputGuard(registry)]
     },

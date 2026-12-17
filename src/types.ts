@@ -189,10 +189,10 @@ type BuildContext = {
     outputState: OutputState
     moduleDirectiveLayerMap: Map<string, Set<[string, string]>>
     /**
-     * One declaration plugin per package build. The plugin owns the TypeScript
-     * Programs that compatible declaration graphs reuse.
+     * One declaration plugin per package build: every declaration graph reads
+     * from the same compiler run.
      */
-    dtsPlugin?: Promise<Plugin>
+    dtsPlugin?: Plugin
   }
 }
 

@@ -102,9 +102,8 @@ describe('integration - many-entries', () => {
           event.phase === 'rollup.graph' && event.details?.kind === 'dts',
       ),
     ).toBe(true)
-    expect(
-      events.filter((event) => event.phase === 'dts.program'),
-    ).toHaveLength(1)
+    // One compiler run covers every declaration graph of the package.
+    expect(events.filter((event) => event.phase === 'dts.emit')).toHaveLength(1)
   }, 120_000)
 
   it('should emit code shared between entries as a single chunk', async () => {

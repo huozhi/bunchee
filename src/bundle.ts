@@ -99,6 +99,7 @@ async function bundle(
   const defaultTsOptions: TypescriptOptions = {
     tsConfigPath: tsConfig?.tsConfigPath,
     tsCompilerOptions: tsConfig?.tsCompilerOptions,
+    declarationFiles: tsConfig?.declarationFiles,
   }
 
   // Handle single entry file

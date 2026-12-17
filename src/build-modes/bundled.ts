@@ -16,7 +16,6 @@ export const bundledMode: BuildMode = {
     getSpecialExportTypeFromConditionNames(new Set(target.conditions)),
   ],
   oneOutputPerSource: false,
-  declarationOptions: () => undefined,
   inputPlugins: () => [],
   nativeAddonPlugin: nativeAddon,
   configureOutput: (options) => options,

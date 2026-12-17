@@ -1,4 +1,3 @@
-import type { CompilerOptions } from '@typescript/typescript6'
 import type { OutputOptions, Plugin } from 'rollup'
 import type {
   BuildContext,
@@ -29,9 +28,6 @@ export type BuildMode = {
   ): string[]
   /** Whether a source may claim at most one output file per merged graph. */
   oneOutputPerSource: boolean
-  declarationOptions(
-    options: CompilerOptions | undefined,
-  ): CompilerOptions | undefined
   inputPlugins(
     context: BuildContext,
     dts: boolean,
