@@ -44,6 +44,12 @@ export type DeclarationEmitter = {
    * on any of them through an inferred type, without importing it.
    */
   sourceFiles(): string[]
+  /**
+   * Whether the project's TypeScript reads import attributes written with
+   * `with`, which TypeScript 5.3 introduced. Earlier versions fail to parse
+   * a declaration file that has them, even with `skipLibCheck`.
+   */
+  readsImportAttributes: boolean
 }
 
 export function createDeclarationEmitter({
@@ -98,7 +104,7 @@ export function createDeclarationEmitter({
     )
   }
 
-  const tsc = resolveTsc(cwd)
+  const { tsc, version } = resolveTsc(cwd)
   let current: Promise<void> | undefined
   let previous: Promise<void> = Promise.resolve()
   let sourceFiles: string[] = []
@@ -162,6 +168,7 @@ export function createDeclarationEmitter({
       current = undefined
     },
     sourceFiles: () => sourceFiles,
+    readsImportAttributes: readsImportAttributes(version),
     include(source) {
       if (roots.has(source)) return current ?? Promise.resolve()
       roots.add(source)
@@ -208,7 +215,7 @@ function declarationPath(outDir: string, root: string, source: string) {
   )
 }
 
-function resolveTsc(cwd: string): string {
+function resolveTsc(cwd: string): { tsc: string; version: string } {
   const paths = [
     ...(Module as any)._nodeModulePaths(cwd),
     ...(Module as any)._nodeModulePaths(import.meta.dirname),
@@ -221,6 +228,15 @@ function resolveTsc(cwd: string): string {
       'Could not find the TypeScript compiler. Try to install `typescript` as dev dependency',
     )
   }
-  const { bin } = require(packageJson)
-  return resolve(dirname(packageJson), typeof bin === 'string' ? bin : bin.tsc)
+  const { bin, version } = require(packageJson)
+  return {
+    tsc: resolve(dirname(packageJson), typeof bin === 'string' ? bin : bin.tsc),
+    version,
+  }
+}
+
+/** Whether a TypeScript version is 5.3 or later. */
+export function readsImportAttributes(version: string): boolean {
+  const [major, minor] = version.split('.').map(Number)
+  return major > 5 || (major === 5 && minor >= 3)
 }

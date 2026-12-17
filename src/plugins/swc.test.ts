@@ -2,7 +2,30 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { dirname, join } from 'path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { compilerOptionsToSwc, mergeOptions, swc } from './swc'
+import { transformSync } from '@swc/core'
+import { compilerOptionsToSwc, mergeOptions, swc, toSwcTarget } from './swc'
+
+describe('toSwcTarget', () => {
+  it('keeps the targets swc knows', () => {
+    expect(toSwcTarget('ES2022')).toBe('es2022')
+    expect(toSwcTarget('ESNext')).toBe('esnext')
+    expect(toSwcTarget(undefined)).toBeUndefined()
+  })
+
+  it('turns years swc does not know into the newest it does', () => {
+    expect(toSwcTarget('ES2026')).toBe('es2024')
+    expect(toSwcTarget('es2025')).toBe('es2024')
+    expect(compilerOptionsToSwc({ target: 'ES2026' }).jsc?.target).toBe(
+      'es2024',
+    )
+    // swc fails the whole transform on a target it does not know.
+    expect(() =>
+      transformSync('export const a = 1', {
+        jsc: { target: toSwcTarget('ES2026') },
+      }),
+    ).not.toThrow()
+  })
+})
 
 describe('compilerOptionsToSwc', () => {
   it('follows the JSX options', () => {

@@ -49,7 +49,7 @@ export function compilerOptionsToSwc(
   return {
     jsc: {
       externalHelpers: compilerOptions.importHelpers as boolean | undefined,
-      target: compilerOptions.target?.toLowerCase() as any,
+      target: toSwcTarget(compilerOptions.target),
       transform: {
         // `experimentalDecorators` are TypeScript's own decorators, which
         // differ from the standard ones in what a decorator receives.
@@ -75,6 +75,23 @@ export function compilerOptionsToSwc(
       }),
     },
   }
+}
+
+/** The newest yearly target swc accepts. It rejects later years outright. */
+const NEWEST_SWC_TARGET = 2024
+
+/**
+ * The swc target for a TypeScript or command line target. A year after the
+ * newest swc knows, such as TypeScript 7.1's `es2026`, becomes that newest
+ * year: code for it runs on any later engine.
+ */
+export function toSwcTarget(target: string | undefined): any {
+  if (!target) return undefined
+  const lower = target.toLowerCase()
+  const year = /^es(\d{4})$/.exec(lower)?.[1]
+  return year && Number(year) > NEWEST_SWC_TARGET
+    ? `es${NEWEST_SWC_TARGET}`
+    : lower
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

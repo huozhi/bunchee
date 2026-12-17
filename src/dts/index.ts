@@ -15,6 +15,8 @@ export { createDeclarationEmitter } from './emit'
 
 const DECLARATION_FILE = /\.d\.[cm]?ts$/
 const SOURCE_FILE = /\.([cm]?ts|tsx|[cm]?js|jsx|json)$/
+/** A path with an extension that is not one of a module TypeScript reads. */
+const NON_SOURCE_FILE = /\.(?![cm]?ts$|tsx$|[cm]?js$|jsx$|json$)[^./\\]+$/
 
 /**
  * Bundles type declarations: every module is loaded as its emitted
@@ -59,6 +61,8 @@ export function dts({
         compact: false,
         freeze: false,
         interop: 'esModule',
+        // `assert` is what rollup 4 writes by default, and TypeScript 7 rejects it.
+        importAttributesKey: 'with',
         generatedCode: Object.assign({}, options.generatedCode, {
           symbols: false,
         }),
@@ -90,6 +94,12 @@ export function dts({
         resolveOptions,
       )
       if (resolved) return resolved
+      // A relative import of a file that is not a module to TypeScript, such
+      // as `./styles.css`, takes its types from an ambient `declare module`
+      // pattern, which TypeScript matches without looking at the disk. It is
+      // kept as written, attributes included, rather than handed to rollup,
+      // which would load the file itself as a module.
+      if (source.startsWith('.') && NON_SOURCE_FILE.test(source)) return false
       if (source.startsWith('.')) return null
       if (respectExternal) {
         const types = resolvePackageTypes(source, importer)
@@ -127,7 +137,12 @@ export function dts({
       for (const marker of modules.get(id)?.declarations.keys() ?? []) {
         declarations.delete(marker)
       }
-      const module = declarationToJs(code, String(moduleCount++), id)
+      const module = declarationToJs(
+        code,
+        String(moduleCount++),
+        id,
+        emitter.readsImportAttributes,
+      )
       modules.set(id, module)
       for (const [marker, declaration] of module.declarations) {
         declarations.set(marker, declaration)
