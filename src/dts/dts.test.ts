@@ -3,6 +3,7 @@ import { tmpdir } from 'os'
 import { dirname, join } from 'path'
 import { rollup } from 'rollup'
 import { describe, expect, test } from 'vitest'
+import { readsImportAttributes } from './emit'
 import { dts } from './index'
 
 /**
@@ -12,6 +13,7 @@ import { dts } from './index'
 async function bundle(
   files: Record<string, string>,
   input: Record<string, string> = { index: 'index.d.ts' },
+  { typescriptReadsImportAttributes = true } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'bunchee-dts-test-'))
   for (const [name, content] of Object.entries(files)) {
@@ -30,6 +32,7 @@ async function bundle(
           declarationFile: () => undefined,
           sourceFiles: () => [],
           include: async () => {},
+          readsImportAttributes: typescriptReadsImportAttributes,
         },
         resolveOptions: {},
       }),
@@ -51,6 +54,51 @@ async function bundle(
     ]),
   )
 }
+
+describe('import attributes', () => {
+  const files = {
+    'index.d.ts': [
+      `import sheet from './styles.css' with { type: 'css' };`,
+      `export { default as data } from 'pkg/data.json' with { type: 'json' };`,
+      `export * from 'pkg/all.json' assert { type: 'json' };`,
+      `export type Styled = { sheet: typeof sheet };`,
+      '',
+    ].join('\n'),
+  }
+
+  test('are kept, written with `with`, for TypeScript 5.3 and later', async () => {
+    const out = await bundle(files)
+    expect(out['index.d.ts']).toContain(
+      `import sheet from './styles.css' with { type: "css" };`,
+    )
+    expect(out['index.d.ts']).toContain(
+      `export { default as data } from 'pkg/data.json' with { type: "json" };`,
+    )
+    expect(out['index.d.ts']).toContain(
+      `export * from 'pkg/all.json' with { type: "json" };`,
+    )
+  })
+
+  test('are dropped for a TypeScript that cannot parse them', async () => {
+    const out = await bundle(files, undefined, {
+      typescriptReadsImportAttributes: false,
+    })
+    expect(out['index.d.ts']).toContain(`import sheet from './styles.css';`)
+    expect(out['index.d.ts']).toContain(
+      `export { default as data } from 'pkg/data.json';`,
+    )
+    expect(out['index.d.ts']).not.toMatch(/\b(with|assert) \{/)
+  })
+
+  test('TypeScript reads `with` from 5.3', () => {
+    expect(readsImportAttributes('5.2.2')).toBe(false)
+    expect(readsImportAttributes('5.3.0-beta')).toBe(true)
+    expect(readsImportAttributes('5.9.3')).toBe(true)
+    expect(readsImportAttributes('6.0.2')).toBe(true)
+    expect(readsImportAttributes('7.1.2')).toBe(true)
+    expect(readsImportAttributes('4.9.5')).toBe(false)
+  })
+})
 
 describe('dts bundling', () => {
   test('keeps what the entry uses and drops the rest', async () => {

@@ -84,6 +84,8 @@ export function declarationToJs(
   code: string,
   markerBase: string,
   fileName: string,
+  /** Keep import attributes, for a TypeScript that reads them. */
+  keepImportAttributes = true,
 ): DtsModule {
   const source = parseSource(code, 'typescript', fileName)
   const lineStarts = [0]
@@ -544,8 +546,11 @@ export function declarationToJs(
   /**
    * The import attributes of a statement with a module source, as written,
    * such as ` with { type: 'css' }`. Rollup keeps them on external imports.
+   * Dropped for a TypeScript before 5.3, as its declarations have always been:
+   * it cannot parse them in the output.
    */
   function attributes(item: any): string {
+    if (!keepImportAttributes) return ''
     const rest = code
       .slice(index(item.source.span.end), index(item.span.end))
       .replace(/;\s*$/, '')

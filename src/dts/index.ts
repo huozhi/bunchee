@@ -137,7 +137,12 @@ export function dts({
       for (const marker of modules.get(id)?.declarations.keys() ?? []) {
         declarations.delete(marker)
       }
-      const module = declarationToJs(code, String(moduleCount++), id)
+      const module = declarationToJs(
+        code,
+        String(moduleCount++),
+        id,
+        emitter.readsImportAttributes,
+      )
       modules.set(id, module)
       for (const [marker, declaration] of module.declarations) {
         declarations.set(marker, declaration)
