@@ -1,0 +1,5 @@
+{
+  "name": "ts-legacy-decorators",
+  "type": "module",
+  "exports": "./dist/index.js"
+}

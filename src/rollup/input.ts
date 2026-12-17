@@ -11,7 +11,6 @@ import { normalizeExportPath } from '../entries'
 import { getDefinedInlineVariables } from '../env'
 import { posix } from 'path'
 import { wasm } from '@rollup/plugin-wasm'
-import { swc } from 'rollup-plugin-swc3'
 import commonjs from '@rollup/plugin-commonjs'
 import json from '@rollup/plugin-json'
 import { nodeResolve } from '@rollup/plugin-node-resolve'
@@ -23,6 +22,7 @@ import { rawContent } from '../plugins/raw-plugin'
 import { aliasEntries, getAliasFormat } from '../plugins/alias-plugin'
 import { prependShebang } from '../plugins/prepend-shebang'
 import { swcHelpersWarningPlugin } from '../plugins/swc-helpers-warning-plugin'
+import { swc } from '../plugins/swc'
 import { createDeclarationEmitter, dts } from '../dts'
 import {
   availableESExtensionsRegex,
@@ -170,15 +170,6 @@ export async function buildInputConfig(
       loose: true, // Use loose mode
       externalHelpers: true,
       parser: swcParserConfig,
-      transform: {
-        decoratorVersion: '2022-03',
-      },
-      ...(shouldMinify && {
-        minify: {
-          ...swcMinifyOptions,
-          sourceMap: sourceMap,
-        },
-      }),
     },
     sourceMaps: sourceMap,
     inlineSourcesContent: false,
@@ -269,9 +260,11 @@ export async function buildInputConfig(
           swc({
             include: availableESExtensionsRegex,
             exclude: 'node_modules',
-            // Use `false` to disable retrieving tsconfig.json
-            tsconfig: tsConfigPath ?? false,
-            ...swcOptions,
+            compilerOptions: tsCompilerOptions,
+            swcOptions,
+            minify: shouldMinify
+              ? { ...swcMinifyOptions, sourceMap }
+              : undefined,
           }),
           commonjs({
             exclude: bundleConfig.external || null,

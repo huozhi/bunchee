@@ -191,7 +191,11 @@ async function bundle(
     if (!fileExists(defaultTsConfigPath)) {
       await writeDefaultTsconfig(defaultTsConfigPath)
     }
+    // Read like any other tsconfig, as the JS transform follows its options.
+    const written = resolveTsConfig(cwd, defaultTsConfigPath)
     defaultTsOptions.tsConfigPath = defaultTsConfigPath
+    defaultTsOptions.tsCompilerOptions = written?.tsCompilerOptions
+    defaultTsOptions.declarationFiles = written?.declarationFiles
     hasTsConfig = true
   }
 
