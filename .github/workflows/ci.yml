@@ -7,12 +7,27 @@ on:
     tags:
       - 'v*'
   pull_request:
+  # Runs the release-only jobs on demand, for any branch:
+  #   gh workflow run ci.yml --ref <branch> -f suite=windows
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Release-only jobs to run
+        type: choice
+        default: all
+        options:
+          - all
+          - windows
+          - compat
 
 jobs:
   install_and_test_win:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >-
+      startsWith(github.ref, 'refs/tags/') ||
+      (github.event_name == 'workflow_dispatch' &&
+      contains(fromJSON('["all", "windows"]'), inputs.suite))
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     strategy:
       matrix:
         node-version: [24]
@@ -86,7 +101,10 @@ jobs:
         run: pnpm test:package
 
   install_and_test_compat:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >-
+      startsWith(github.ref, 'refs/tags/') ||
+      (github.event_name == 'workflow_dispatch' &&
+      contains(fromJSON('["all", "compat"]'), inputs.suite))
     runs-on: [ubuntu-latest]
     timeout-minutes: 5
     strategy:
