@@ -9,18 +9,16 @@ import { executeBunchee } from '../../testing-utils/shared'
 
 // Nine entries, and the `.` export has no src/index.ts behind it — it exists
 // only because an entry file is passed on the command line. The CLI entry goes
-// through the same merged graphs as everything else. When declarations are
-// split across workers, a worker that does not replay that entry path resolves
-// a different entries map than the main thread listed, and silently builds
-// nothing for the entry it was assigned.
+// through the same merged graphs as everything else.
 const dir = __dirname
 const distDir = path.join(dir, 'dist')
 
-async function build(env: NodeJS.ProcessEnv = {}) {
+async function build() {
   await removeDirectory(distDir)
-  const result = await executeBunchee(['./src/custom-entry.ts', '--cwd', dir], {
-    env,
-  })
+  const result = await executeBunchee(
+    ['./src/custom-entry.ts', '--cwd', dir],
+    {},
+  )
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
   return {
@@ -39,11 +37,4 @@ describe('integration - many-entries-cli', () => {
     // The `.` export is reported, not dropped on the floor.
     expect(stdout).toMatch(/^\.\s+dist\/index\.d\.ts/m)
   }, 120_000)
-
-  it('should produce the same output when declarations go to workers', async () => {
-    const inProcess = await build()
-    const workers = await build({ TEST_WORKERS: '1', BUNCHEE_DTS_SHARDS: '2' })
-
-    expect(inProcess.files).toEqual(workers.files)
-  }, 240_000)
 })

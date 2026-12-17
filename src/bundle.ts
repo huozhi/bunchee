@@ -5,7 +5,7 @@ import type {
 } from './types'
 import fsp from 'fs/promises'
 import fs from 'fs'
-import { dirname, resolve } from 'path'
+import { resolve } from 'path'
 import {
   fileExists,
   getPackageMeta,
@@ -13,11 +13,6 @@ import {
   isBinExportPath,
   isTypescriptFile,
 } from './utils'
-import {
-  MIN_ENTRIES_FOR_MERGED_WORKERS,
-  availableCores,
-  runEntriesInWorkers,
-} from './lib/worker-pool'
 import {
   getExportFileTypePath,
   parseExports,
@@ -32,7 +27,6 @@ import {
 } from './typescript'
 import { collectEntriesFromParsedExports } from './entries'
 import { createMergedRollupJobs } from './rollup-job'
-import { shardEntries, typeShardCount } from './rollup/merged-config'
 import { spawn } from 'child_process'
 import { logger } from './logger'
 import { endProfile, startProfile } from './lib/profile'
@@ -177,7 +171,7 @@ async function bundle(
   const missingEntries = [...parsedExportsInfo.keys()].filter(
     (key) => !entries[key] && key !== './package.json',
   )
-  if (missingEntries.length > 0 && !options._entryFilter) {
+  if (missingEntries.length > 0) {
     logger.warn(
       `The following exports are defined in package.json but missing source files:\n${missingEntries
         .map((name) => `⨯ ${name}`)
@@ -230,71 +224,16 @@ async function bundle(
 
   const entryNames = Object.keys(entries)
 
-  // Every build goes through a few shared rollup instances, one module graph
-  // per group of entries, so shared code becomes a chunk instead of being
-  // copied into each entry that uses it. Only declaration emit is split
-  // across workers, and only for very large packages: it does not pay for the
-  // pool below `MIN_ENTRIES_FOR_MERGED_WORKERS` entries, where it cost more
-  // than it saved on every package measured. A worker builds a shard of
-  // entries as one graph, with the entries it does not own resolved as
-  // externals against their own output paths.
-  const useWorkers =
-    mode.allowWorkers &&
-    generateTypes &&
-    !options.watch &&
-    !options._entryFilter &&
-    // Test-only, not supported options: the tests build the same package
-    // both ways and diff the output, and fixtures are far below the threshold.
-    !process.env.TEST_NO_WORKERS &&
-    (entryNames.length >= MIN_ENTRIES_FOR_MERGED_WORKERS ||
-      Boolean(process.env.TEST_WORKERS))
-
   try {
-    let assetJobs
-    if (useWorkers) {
-      // Clean once before fanning out; concurrent workers must not remove
-      // each other's output. Every output directory the rollup configs would
-      // clean is covered: the export conditions hold the js dist files, plus
-      // the `types` condition when it is declared, and the types path derived
-      // from a js path when it is not always lands in the same directory.
-      if (options.clean && !isFromCli) {
-        for (const entry of Object.values(entries)) {
-          for (const target of entry.targets) {
-            await buildContext.cleanOutputDir({
-              dir: dirname(resolve(cwd, target.path)),
-            })
-          }
-        }
-      }
-      // The JS side first, so the workers are not competing with it and so
-      // everything is written after the clean above.
-      const mergedJobs = await createMergedRollupJobs(options, buildContext, {
-        ...rollupJobsOptions,
-        generateTypes: false,
-      })
-      const workerStats = await runEntriesInWorkers(
-        cwd,
-        // The original CLI entry, before the single-entry fallback above
-        // reassigns it — this is what the entries above were resolved with.
-        inputFile,
-        shardEntries(
-          entryNames,
-          typeShardCount(entryNames.length, availableCores()),
-        ),
-        // With the JS assets already built, the workers only owe the types.
-        { ...options, _typesOnly: true },
-      )
-      for (const stats of workerStats) {
-        outputState.mergeSizeStats(stats)
-      }
-      assetJobs = [...mergedJobs, ...workerStats]
-    } else {
-      assetJobs = await createMergedRollupJobs(
-        options,
-        buildContext,
-        rollupJobsOptions,
-      )
-    }
+    // Every build goes through a few shared rollup instances, one module graph
+    // per group of entries, so shared code becomes a chunk instead of being
+    // copied into each entry that uses it. Declarations come from one compiler
+    // run in a process of its own, whatever the number of entries.
+    const assetJobs = await createMergedRollupJobs(
+      options,
+      buildContext,
+      rollupJobsOptions,
+    )
 
     options._callbacks?.onBuildEnd?.(assetJobs)
     mode.finish(buildContext)

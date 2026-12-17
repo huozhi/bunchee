@@ -65,7 +65,6 @@ export function createUnbundleMode(options: BundleConfig): BuildMode {
   }
   return {
     // Shards would concurrently emit the same internal modules.
-    allowWorkers: false,
     resolveInput(cwd, entry) {
       rootDir = fs.existsSync(cwd) ? fs.realpathSync(cwd) : cwd
       return {

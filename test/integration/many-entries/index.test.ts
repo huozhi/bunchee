@@ -8,8 +8,7 @@ import {
 import { executeBunchee } from '../../testing-utils/shared'
 
 // Nine entries with no directive layers: every entry merges into one graph per
-// output. Worker fan-out is covered by `many-entries-cli` and
-// `merge-entries-shards`, which force it with TEST_WORKERS.
+// output.
 const dir = __dirname
 const distDir = path.join(dir, 'dist')
 
@@ -68,15 +67,6 @@ describe('integration - many-entries', () => {
     // every entry were built on its own. One graph for the JS, one for the
     // declarations.
     expect(stdout).toMatch(/Building 9 entries in 2 shared rollup instances/)
-  }, 120_000)
-
-  it('should not fan out to workers once the entries are merged', async () => {
-    const { stdout } = await build({ DEBUG: '1' })
-
-    // A worker cannot start without its own copy of rollup and of the
-    // TypeScript compiler API, which costs more than splitting two graphs
-    // across threads saves at any entry count measured.
-    expect(stdout).not.toContain('worker threads')
   }, 120_000)
 
   it('should emit structured build profiling when requested', async () => {

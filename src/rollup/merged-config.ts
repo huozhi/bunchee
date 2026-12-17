@@ -70,14 +70,6 @@ export async function buildMergedConfigs(
   const { dts } = bundleEntryOptions
   const groups = new Map<string, Group>()
   for (const [exportPath, exportCondition] of Object.entries(entries)) {
-    // A shard owns a subset of the entries. The rest stay in `entries` so the
-    // alias plugin can still resolve references to them as externals.
-    if (
-      bundleConfig._entryFilter &&
-      !bundleConfig._entryFilter.includes(exportPath)
-    ) {
-      continue
-    }
     const outputs = await getEntryBundleOutputs(
       bundleConfig,
       exportCondition,
@@ -247,51 +239,6 @@ function coalesceGroups(
     }
   }
   return [...graphs.values()]
-}
-
-/**
- * How many ways to split the types work across workers.
- *
- * Declaration emit splits into a fixed cost — standing up a TypeScript program,
- * around 400ms — and a per-entry cost that grows as the program does. Sharding
- * divides the second but pays the first once per shard, so it only wins once
- * the per-entry side dominates: measured serially, declarations cost 573ms at
- * 21 entries, 706ms at 42, and 3180ms at 201.
- *
- * That makes entry count, not core count, the thing worth gating on. A shard
- * per 4 entries sent a 21-entry package straight to the cap and made it slower
- * than not sharding at all.
- */
-export function typeShardCount(entryCount: number, cores: number): number {
-  const override = Number(process.env.BUNCHEE_DTS_SHARDS)
-  if (Number.isFinite(override) && override > 0) return Math.floor(override)
-
-  // Two is the setting that holds up in both directions. On an idle machine a
-  // third and fourth shard buy another 3% at 201 entries, but they cost a
-  // program each, and on a machine whose cores are already busy — CI, or a
-  // build sharing a laptop — that extra CPU comes straight back as wall clock:
-  // four shards ran 10% slower than two at 201 entries and 20% slower at 42.
-  //
-  // The second shard only starts paying for itself around 40 entries. Below 20
-  // it is a wash, so keep those on one program and one heap.
-  const MAX_SHARDS = 2
-  const MIN_ENTRIES_PER_SHARD = 20
-  return Math.min(
-    MAX_SHARDS,
-    cores,
-    Math.max(1, Math.ceil(entryCount / MIN_ENTRIES_PER_SHARD)),
-  )
-}
-
-/** Split into `count` contiguous groups of near-equal size. */
-export function shardEntries(names: string[], count: number): string[][] {
-  if (count <= 1) return [names]
-  const groups: string[][] = []
-  const size = Math.ceil(names.length / count)
-  for (let i = 0; i < names.length; i += size) {
-    groups.push(names.slice(i, i + size))
-  }
-  return groups
 }
 
 async function buildMergedConfig(

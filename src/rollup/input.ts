@@ -135,8 +135,7 @@ export async function buildInputConfig(
       externals.push(
         posix.join(pkg.name || '', normalizeExportPath(exportImportPath)),
       )
-      // A sibling's source is external unless it is an input of this graph
-      // (shards built in workers own only some of the entries).
+      // A sibling's source is external unless it is an input of this graph.
       if (!mergedSources.has(entryFilePath)) {
         externals.push(entryFilePath)
       }
