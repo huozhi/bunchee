@@ -541,6 +541,18 @@ export function declarationToJs(
     collectRefs(node, builder, [])
   }
 
+  /**
+   * The import attributes of a statement with a module source, as written,
+   * such as ` with { type: 'css' }`. Rollup keeps them on external imports.
+   */
+  function attributes(item: any): string {
+    const rest = code
+      .slice(index(item.source.span.end), index(item.span.end))
+      .replace(/;\s*$/, '')
+      .trim()
+    return rest ? ` ${rest}` : ''
+  }
+
   for (const item of body as any[]) {
     const statementStart = index(item.span.start)
     switch (item.type) {
@@ -566,18 +578,20 @@ export function declarationToJs(
         // A default import and a namespace import cannot share braces.
         const clauses = [...head]
         if (named.length) clauses.push(`{ ${named.join(', ')} }`)
-        imports.push(`import ${clauses.join(', ')} from ${item.source.raw};`)
+        imports.push(
+          `import ${clauses.join(', ')} from ${item.source.raw}${attributes(item)};`,
+        )
         break
       }
       case 'ExportAllDeclaration':
-        reexports.push(`export * from ${item.source.raw};`)
+        reexports.push(`export * from ${item.source.raw}${attributes(item)};`)
         break
       case 'ExportNamedDeclaration': {
         const specifiers: string[] = []
         for (const specifier of item.specifiers) {
           if (specifier.type === 'ExportNamespaceSpecifier') {
             reexports.push(
-              `export * as ${moduleExportName(specifier.name)} from ${item.source.raw};`,
+              `export * as ${moduleExportName(specifier.name)} from ${item.source.raw}${attributes(item)};`,
             )
           } else if (specifier.type === 'ExportDefaultSpecifier') {
             specifiers.push(`default as ${specifier.exported.value}`)
@@ -597,7 +611,7 @@ export function declarationToJs(
         }
         if (item.source && specifiers.length)
           reexports.push(
-            `export { ${specifiers.join(', ')} } from ${item.source.raw};`,
+            `export { ${specifiers.join(', ')} } from ${item.source.raw}${attributes(item)};`,
           )
         break
       }

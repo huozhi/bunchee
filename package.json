@@ -104,7 +104,7 @@
     "react-dom": "^19.2.1",
     "tailwindcss": "^4.1.8",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.8"
   },
   "lint-staged": {

@@ -22,7 +22,7 @@ import { rawContent } from '../plugins/raw-plugin'
 import { aliasEntries, getAliasFormat } from '../plugins/alias-plugin'
 import { prependShebang } from '../plugins/prepend-shebang'
 import { swcHelpersWarningPlugin } from '../plugins/swc-helpers-warning-plugin'
-import { swc } from '../plugins/swc'
+import { swc, toSwcTarget } from '../plugins/swc'
 import { createDeclarationEmitter, dts } from '../dts'
 import {
   availableESExtensionsRegex,
@@ -165,7 +165,7 @@ export async function buildInputConfig(
     jsc: {
       ...(!hasSpecifiedTsTarget &&
         !hasBrowserslistConfig && {
-          target: jscTarget,
+          target: toSwcTarget(jscTarget),
         }),
       loose: true, // Use loose mode
       externalHelpers: true,
