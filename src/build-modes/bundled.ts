@@ -6,7 +6,6 @@ import { getSpecialExportTypeFromConditionNames } from '../entries'
 
 /** Existing bundled behavior; mode-specific state stays out of BuildContext. */
 export const bundledMode: BuildMode = {
-  allowWorkers: true,
   resolveInput: (cwd, entry) => ({ cwd, entry }),
   validatePackage() {},
   selectEntries: (entries) => entries,
@@ -16,7 +15,6 @@ export const bundledMode: BuildMode = {
     getSpecialExportTypeFromConditionNames(new Set(target.conditions)),
   ],
   oneOutputPerSource: false,
-  declarationOptions: () => undefined,
   inputPlugins: () => [],
   nativeAddonPlugin: nativeAddon,
   configureOutput: (options) => options,

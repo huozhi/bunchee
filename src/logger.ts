@@ -67,26 +67,6 @@ export function setActiveSpinner(spinner: SpinnerLike | null) {
   }
 }
 
-/**
- * Stop animating the spinner until the returned function is called.
- *
- * The console patch above only pauses the spinner for writes made on this
- * thread. Worker threads write straight to the shared stdout, so the spinner
- * has to be parked for as long as they are running or their output gets
- * interleaved with spinner frames.
- */
-export function pauseActiveSpinner(): () => void {
-  if (!isSpinnerActive() || !activeSpinner) {
-    return () => {}
-  }
-  const spinner = activeSpinner
-  spinner.clear()
-  spinner.stop?.()
-  return () => {
-    spinner.start()
-  }
-}
-
 export const logger = {
   log(...arg: any[]) {
     console.log(...arg)

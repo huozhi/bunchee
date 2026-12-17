@@ -57,21 +57,6 @@ type BundleConfig = {
   tsconfig?: string
   onSuccess?: string | (() => void | Promise<void>)
 
-  /*
-   * Build only the type declarations, skipping the JS assets. Set when merged
-   * rollup instances have already produced the JS on the main thread and the
-   * workers are left with the types.
-   * @internal
-   */
-  _typesOnly?: boolean
-
-  /*
-   * Only build the entries with these export paths (e.g. ['./foo']).
-   * Set by the worker pool to assign one entry per worker.
-   * @internal
-   */
-  _entryFilter?: string[]
-
   // hooks
   /*
    * This hook is called before the build starts
@@ -83,8 +68,8 @@ type BundleConfig = {
     /*
      * This hook is called when the build finishes.
      * `assetJobs` holds one item per completed build job; what the items are
-     * depends on the path taken (rollup outputs, watchers, or size stats
-     * from the worker pool), so only its length is meaningful.
+     * depends on the path taken (rollup outputs or watchers), so only its
+     * length is meaningful.
      * @experimental
      */
     onBuildEnd?: (assetJobs: any[]) => void
@@ -189,10 +174,10 @@ type BuildContext = {
     outputState: OutputState
     moduleDirectiveLayerMap: Map<string, Set<[string, string]>>
     /**
-     * One declaration plugin per package build. The plugin owns the TypeScript
-     * Programs that compatible declaration graphs reuse.
+     * One declaration plugin per package build: every declaration graph reads
+     * from the same compiler run.
      */
-    dtsPlugin?: Promise<Plugin>
+    dtsPlugin?: Plugin
   }
 }
 

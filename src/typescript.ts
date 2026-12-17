@@ -1,4 +1,4 @@
-import type { CompilerOptions, Diagnostic } from '@typescript/typescript6'
+import type { CompilerOptions } from '@typescript/typescript6'
 import { resolve, dirname } from 'path'
 import { promises as fsp } from 'fs'
 import { Module, createRequire } from 'module'
@@ -18,18 +18,18 @@ type TypeScriptApi = typeof import('@typescript/typescript6')
 export type TypescriptOptions = {
   tsConfigPath: string | undefined
   tsCompilerOptions: CompilerOptions | undefined
+  /** The `.d.ts` files the tsconfig includes, such as global declarations. */
+  declarationFiles?: string[]
 }
 
 let hasLoggedTsWarning = false
 let hasLoggedTsCompatFallback = false
-let hasRedirectedTsRequire = false
 
-// The TypeScript compiler API is CommonJS, and the TS 7 fallback below works by
-// patching CJS resolution — so it is loaded with `require` even though this
-// module is ESM.
+// The TypeScript compiler API is CommonJS, so it is loaded with `require` even
+// though this module is ESM.
 const require = createRequire(import.meta.url)
 
-// Resolve to a concrete file path (works in both Node.js and Bun); the TS 7 fallback also needs the path to redirect `require('typescript')`.
+// Resolve to a concrete file path (works in both Node.js and Bun).
 function resolveModulePath(request: string, paths: string[]): string | null {
   try {
     return require.resolve(request, { paths })
@@ -43,22 +43,6 @@ function hasTsCompilerApi(ts: any): boolean {
     typeof ts?.readConfigFile === 'function' &&
     typeof ts?.parseJsonConfigFileContent === 'function'
   )
-}
-
-// Redirect `require('typescript')` to the TS 6 compat API so dependencies
-// relying on the JS compiler API (e.g. rollup-plugin-dts) keep working
-// when the workspace TypeScript is v7+.
-function redirectTypescriptRequire(tsApiPath: string) {
-  if (hasRedirectedTsRequire) return
-  hasRedirectedTsRequire = true
-  const moduleAny = Module as any
-  const originalResolveFilename = moduleAny._resolveFilename
-  moduleAny._resolveFilename = function (request: string, ...args: any[]) {
-    if (request === 'typescript') {
-      return tsApiPath
-    }
-    return originalResolveFilename.apply(this, [request, ...args])
-  }
 }
 
 function resolveTypescript(cwd: string): TypeScriptApi {
@@ -89,17 +73,16 @@ function resolveTypescript(cwd: string): TypeScriptApi {
       if (!hasLoggedTsWarning) {
         hasLoggedTsWarning = true
         exit(
-          `Detected TypeScript ${ts.version || '7+'}, which no longer ships the JavaScript compiler API required for generating type declarations. Install \`${TS_COMPAT_PACKAGE}\` as dev dependency to keep building types`,
+          `Detected TypeScript ${ts.version || '7+'}, which no longer ships the JavaScript compiler API required for reading tsconfig.json. Install \`${TS_COMPAT_PACKAGE}\` as dev dependency to keep building types`,
         )
       }
       return ts
     }
-    redirectTypescriptRequire(tsCompatPath)
     if (!hasLoggedTsCompatFallback) {
       hasLoggedTsCompatFallback = true
       logger.log(
         pc.dim(
-          `Using ${TS_COMPAT_PACKAGE} API for TypeScript ${ts.version} type declaration generation`,
+          `Using ${TS_COMPAT_PACKAGE} API for TypeScript ${ts.version} to read tsconfig.json`,
         ),
       )
     }
@@ -124,22 +107,24 @@ function resolveTsConfigHandler(
   tsConfigPath: string | undefined,
 ): null | TypescriptOptions {
   let tsCompilerOptions: CompilerOptions = {}
+  let declarationFiles: string[] = []
   if (tsConfigPath) {
     // Use the original ts handler to avoid memory leak
     const ts = resolveTypescript(cwd)
     const basePath = tsConfigPath ? dirname(tsConfigPath) : cwd
     const tsconfigJSON = ts.readConfigFile(tsConfigPath, ts.sys.readFile).config
-    tsCompilerOptions = ts.parseJsonConfigFileContent(
-      tsconfigJSON,
-      ts.sys,
-      basePath,
-    ).options
+    const parsed = ts.parseJsonConfigFileContent(tsconfigJSON, ts.sys, basePath)
+    tsCompilerOptions = parsed.options
+    declarationFiles = parsed.fileNames.filter((file) =>
+      /\.d\.[cm]?ts$/.test(file),
+    )
   } else {
     return null
   }
   return {
     tsCompilerOptions,
     tsConfigPath,
+    declarationFiles,
   }
 }
 
@@ -156,41 +141,6 @@ export function resolveTsConfig(
   const result = resolveTsConfigHandler(cwd, tsConfigPath)
   resolveTsConfigCache.set(cacheKey, result)
   return result
-}
-
-/**
- * Whether `rollup-plugin-dts` would find this exact tsconfig on its own from
- * every one of `entryDirs`.
- *
- * Worth knowing because passing the path explicitly is slower. The plugin
- * rewrites its per-input directory key to the tsconfig's directory only when
- * its config cache misses, and an explicit path makes the cache hit for every
- * input after the first — so the rest keep their own directory and each gets
- * its own TypeScript program. Letting the plugin discover the file keeps every
- * lookup a miss, which lands every input in one program. A package whose
- * entries each sit in their own directory pays for that difference per entry.
- */
-export function isTsConfigAutoDiscoverable(
-  cwd: string,
-  tsConfigPath: string | undefined,
-  entryDirs: string[],
-): boolean {
-  if (!tsConfigPath) return false
-  const ts = resolveTypescript(cwd)
-  const resolved = resolve(tsConfigPath)
-  return entryDirs.every((dir) => {
-    const found = ts.findConfigFile(dir, ts.sys.fileExists)
-    return Boolean(found) && resolve(found as string) === resolved
-  })
-}
-
-export async function convertCompilerOptions(
-  cwd: string,
-  json: any,
-): Promise<{ options: CompilerOptions; errors: Diagnostic[] }> {
-  // Use the original ts handler to avoid memory leak
-  const ts = resolveTypescript(cwd)
-  return ts.convertCompilerOptionsFromJson(json, './')
 }
 
 export async function writeDefaultTsconfig(tsConfigPath: string) {

@@ -17,7 +17,9 @@ describe('integration - single-entry', () => {
     await assertContainFiles(distDir, distFiles)
     await assertFilesContent(distDir, {
       'index.js': `Object.defineProperty(exports, '__esModule', { value: true });`,
-      'index.d.ts': 'declare const _default: () => string;',
+      // TypeScript 7 declares the arrow function as a function.
+      'index.d.ts':
+        /declare (const _default: \(\) => string|function _default\(\): string);/,
     })
 
     const log = `\

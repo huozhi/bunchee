@@ -8,8 +8,7 @@ import {
 import { executeBunchee } from '../../testing-utils/shared'
 
 // Nine entries with no directive layers: every entry merges into one graph per
-// output. Worker fan-out is covered by `many-entries-cli` and
-// `merge-entries-shards`, which force it with TEST_WORKERS.
+// output.
 const dir = __dirname
 const distDir = path.join(dir, 'dist')
 
@@ -70,15 +69,6 @@ describe('integration - many-entries', () => {
     expect(stdout).toMatch(/Building 9 entries in 2 shared rollup instances/)
   }, 120_000)
 
-  it('should not fan out to workers once the entries are merged', async () => {
-    const { stdout } = await build({ DEBUG: '1' })
-
-    // A worker cannot start without its own copy of rollup and of the
-    // TypeScript compiler API, which costs more than splitting two graphs
-    // across threads saves at any entry count measured.
-    expect(stdout).not.toContain('worker threads')
-  }, 120_000)
-
   it('should emit structured build profiling when requested', async () => {
     const { stdout } = await build({ PROFILE: '1' })
     const events = stdout
@@ -102,9 +92,8 @@ describe('integration - many-entries', () => {
           event.phase === 'rollup.graph' && event.details?.kind === 'dts',
       ),
     ).toBe(true)
-    expect(
-      events.filter((event) => event.phase === 'dts.program'),
-    ).toHaveLength(1)
+    // One compiler run covers every declaration graph of the package.
+    expect(events.filter((event) => event.phase === 'dts.emit')).toHaveLength(1)
   }, 120_000)
 
   it('should emit code shared between entries as a single chunk', async () => {

@@ -1,4 +1,4 @@
-import type { InputOptions, Plugin } from 'rollup'
+import type { Plugin } from 'rollup'
 import { type Options as SwcOptions } from '@swc/core'
 import {
   BuildContext,
@@ -9,8 +9,7 @@ import {
 import { isBinExportPath, isESModulePackage, isNotNull } from '../utils'
 import { normalizeExportPath } from '../entries'
 import { getDefinedInlineVariables } from '../env'
-import { dirname, posix } from 'path'
-import { createRequire } from 'module'
+import { posix } from 'path'
 import { wasm } from '@rollup/plugin-wasm'
 import { swc } from 'rollup-plugin-swc3'
 import commonjs from '@rollup/plugin-commonjs'
@@ -24,21 +23,12 @@ import { rawContent } from '../plugins/raw-plugin'
 import { aliasEntries, getAliasFormat } from '../plugins/alias-plugin'
 import { prependShebang } from '../plugins/prepend-shebang'
 import { swcHelpersWarningPlugin } from '../plugins/swc-helpers-warning-plugin'
-import {
-  convertCompilerOptions,
-  isTsConfigAutoDiscoverable,
-} from '../typescript'
-import { endProfile, startProfile } from '../lib/profile'
+import { createDeclarationEmitter, dts } from '../dts'
 import {
   availableESExtensionsRegex,
   disabledWarnings,
   nodeResolveExtensions,
 } from '../constants'
-
-// `rollup-plugin-dts` is loaded through CJS on purpose: its `require`
-// of `typescript` is what the TypeScript 7 compat redirect in `../typescript`
-// patches, and that patch only reaches CommonJS resolution.
-const require = createRequire(import.meta.url)
 
 const swcMinifyOptions = {
   compress: {
@@ -52,127 +42,50 @@ const swcMinifyOptions = {
   },
 } as const
 
-async function createDtsPlugin(
-  tsCompilerOptions: BuildContext['tsOptions']['tsCompilerOptions'],
-  tsConfigPath: string | undefined,
+function createDtsPlugin(
+  buildContext: BuildContext,
   respectExternal: boolean | undefined,
-  cwd: string,
-  /**
-   * Set when the plugin would find this tsconfig on its own, in which case not
-   * naming it is both equivalent and much faster — see
-   * `isTsConfigAutoDiscoverable`.
-   */
-  autoDiscoverable: boolean,
-  compilerOptions: BuildContext['tsOptions']['tsCompilerOptions'] = undefined,
-) {
-  const enableIncrementalWithoutBuildInfo =
-    tsCompilerOptions?.incremental && !tsCompilerOptions?.tsBuildInfoFile
-  const incrementalOptions = enableIncrementalWithoutBuildInfo
-    ? {
-        incremental: false,
-      }
-    : undefined
-  const compositeOptions = tsCompilerOptions?.composite
-    ? {
-        composite: false,
-      }
-    : undefined
-
-  const { options: overrideResolvedTsOptions }: any =
-    await convertCompilerOptions(cwd, {
-      declaration: true,
-      noEmit: false,
-      noEmitOnError: true,
-      emitDeclarationOnly: true,
+): Plugin {
+  const {
+    cwd,
+    entries,
+    tsOptions: { tsConfigPath, tsCompilerOptions, declarationFiles },
+  } = buildContext
+  const sources = new Set<string>()
+  for (const entry of Object.values(entries)) {
+    if (/\.([cm]?ts|tsx|[cm]?js|jsx)$/.test(entry.source))
+      sources.add(entry.source)
+  }
+  const emitter = createDeclarationEmitter({
+    cwd,
+    tsConfigPath,
+    // Global declarations the tsconfig includes are part of every program.
+    files: [...sources, ...(declarationFiles ?? [])],
+    compilerOptions: {
+      noEmitOnError: false,
       checkJs: false,
       skipLibCheck: true,
       // preserveSymlinks should always be set to false to avoid issues with
       // resolving types from <reference> from node_modules
       preserveSymlinks: false,
       target: 'ESNext',
-      ...(!tsCompilerOptions?.jsx
-        ? {
-            jsx: 'react-jsx',
-          }
-        : undefined),
-      // error TS5074: Option '--incremental' can only be specified using tsconfig, emitting to single
-      // file or when option '--tsBuildInfoFile' is specified.
-      ...incrementalOptions,
-      // error TS6379: Composite projects may not disable incremental compilation.
-      ...compositeOptions,
-    })
-
-  const dtsPlugin = (
-    require('rollup-plugin-dts') as typeof import('rollup-plugin-dts')
-  ).default({
-    tsconfig: autoDiscoverable ? undefined : tsConfigPath,
-    compilerOptions: {
-      ...compilerOptions,
-      ...overrideResolvedTsOptions,
+      ...(!tsCompilerOptions?.jsx && { jsx: 'react-jsx' }),
     },
-    respectExternal,
   })
-
-  if (typeof dtsPlugin.options !== 'function') {
-    return dtsPlugin
-  }
-
-  const optionsHook = dtsPlugin.options
-  let programInputs: Set<string> | undefined
-  let pluginOptionOverrides: Record<string, unknown> | undefined
-
-  return {
-    ...dtsPlugin,
-    options(this: any, inputOptions: InputOptions) {
-      const input = inputOptions.input
-      const inputFiles =
-        typeof input === 'string'
-          ? [input]
-          : Array.isArray(input)
-            ? input
-            : input
-              ? Object.values(input)
-              : []
-      const previousProgramInputs = programInputs
-      const canReuseProgram =
-        previousProgramInputs !== undefined &&
-        pluginOptionOverrides !== undefined &&
-        inputFiles.every((file) => previousProgramInputs.has(file))
-      const started = startProfile()
-      try {
-        if (canReuseProgram) {
-          // rollup-plugin-dts normally replaces its Programs in every options
-          // hook. A later graph whose inputs are all roots of the current
-          // Program can safely retain it; replay only the Rollup option changes
-          // the plugin made during its first initialization.
-          return {
-            ...inputOptions,
-            ...pluginOptionOverrides,
-          }
-        }
-
-        // rollup-plugin-dts creates its TypeScript Programs synchronously in
-        // this hook. Keep the label tied to that observable lifecycle rather
-        // than attempting to patch the TypeScript compiler itself.
-        const result = optionsHook.call(this, inputOptions)
-        if (result && typeof result === 'object') {
-          pluginOptionOverrides = Object.fromEntries(
-            Object.entries(result).filter(
-              ([key, value]) =>
-                value !== (inputOptions as Record<string, unknown>)[key],
-            ),
-          )
-          programInputs = new Set(inputFiles)
-        }
-        return result
-      } finally {
-        endProfile('dts.program', started, {
-          inputs: inputFiles.length,
-          reused: canReuseProgram,
-        })
-      }
+  // Start the compiler now: it runs in a process of its own, so it works
+  // alongside the JS graphs instead of after them. A failure surfaces when the
+  // first declaration graph waits for it.
+  emitter.ensure().catch(() => {})
+  return dts({
+    emitter,
+    respectExternal,
+    resolveOptions: {
+      paths: tsCompilerOptions?.paths,
+      pathsBase:
+        (tsCompilerOptions as any)?.pathsBasePath ?? tsCompilerOptions?.baseUrl,
+      baseUrl: tsCompilerOptions?.baseUrl,
     },
-  } satisfies Plugin
+  })
 }
 
 export async function buildInputConfig(
@@ -222,8 +135,7 @@ export async function buildInputConfig(
       externals.push(
         posix.join(pkg.name || '', normalizeExportPath(exportImportPath)),
       )
-      // A sibling's source is external unless it is an input of this graph
-      // (shards built in workers own only some of the entries).
+      // A sibling's source is external unless it is an input of this graph.
       if (!mergedSources.has(entryFilePath)) {
         externals.push(entryFilePath)
       }
@@ -312,26 +224,20 @@ export async function buildInputConfig(
   const typesPlugins: (Plugin | false)[] = [
     ...modePlugins,
     aliasPlugin,
-    ...commonPlugins,
+    // JSON modules are typed by the declaration plugin, not turned into code.
+    sizePlugin,
     inlineCss({ skip: true }),
   ]
 
   if (dts && useTypeScript) {
-    // Keep one plugin—and therefore one TypeScript Program cache—for this
-    // package build. Scoping it to BuildContext prevents repeated in-process
-    // builds and separate watchers from observing stale compiler state.
+    // One plugin, and so one compiler run, for every declaration graph of
+    // this package build. Scoped to the BuildContext so repeated in-process
+    // builds and separate watchers do not share stale declarations.
     pluginContext.dtsPlugin ??= createDtsPlugin(
-      tsCompilerOptions,
-      tsConfigPath,
+      buildContext,
       bundleConfig.dts && bundleConfig.dts.respectExternal,
-      cwd,
-      isTsConfigAutoDiscoverable(cwd, tsConfigPath, [
-        ...new Set(Object.values(entries).map((e) => dirname(e.source))),
-      ]),
-      buildContext.mode.declarationOptions(tsCompilerOptions),
     )
-    const dtsPlugin = await pluginContext.dtsPlugin
-    typesPlugins.push(dtsPlugin)
+    typesPlugins.push(pluginContext.dtsPlugin)
   }
 
   const plugins: Plugin[] = (

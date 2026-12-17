@@ -50,21 +50,13 @@ export async function createMergedRollupJobs(
 ) {
   const configStarted = startProfile()
   const { isFromCli, generateTypes } = bundleJobOptions
-  const assetsConfigs = options._typesOnly
-    ? []
-    : await buildMergedConfigs(options, buildContext, {
-        dts: false,
-        isFromCli,
-      })
+  const assetsConfigs = await buildMergedConfigs(options, buildContext, {
+    dts: false,
+    isFromCli,
+  })
   const typesConfigs = generateTypes
     ? await buildMergedConfigs(options, buildContext, { dts: true, isFromCli })
     : []
-  // A declaration graph's Program also contains its transitive dependencies.
-  // Build the broadest graph first so later private/special-extension graphs
-  // can reuse that Program when their inputs are already part of it.
-  typesConfigs.sort(
-    (left, right) => inputCount(right.input) - inputCount(left.input),
-  )
   const allConfigs = assetsConfigs.concat(typesConfigs)
   endProfile('bundle.config', configStarted, {
     graphs: allConfigs.length,
@@ -105,11 +97,9 @@ export async function createMergedRollupJobs(
   }
 
   try {
-    // Sequentially: there are only a handful of graphs and each is large.
-    // Running them concurrently puts every graph — including a full TypeScript
-    // program — in one heap, which is both an OOM risk on large packages and,
-    // measured, slower than doing them in turn. Parallelism across types shards
-    // comes from the worker pool, where each shard gets its own heap.
+    // Sequentially: there are only a handful of graphs and each is large, and
+    // running them concurrently puts every graph in one heap. The compiler
+    // that emits the declarations already runs alongside, in its own process.
     const results = []
     for (const config of allConfigs) {
       results.push(await runMergedBundle(config))

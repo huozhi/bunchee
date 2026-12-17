@@ -1,4 +1,3 @@
-import type { CompilerOptions } from '@typescript/typescript6'
 import type { OutputOptions, Plugin } from 'rollup'
 import type {
   BuildContext,
@@ -11,7 +10,6 @@ import type { OutputState } from '../plugins/output-state-plugin'
 
 /** Build policies consumed by the shared entry planner and Rollup pipeline. */
 export type BuildMode = {
-  allowWorkers: boolean
   resolveInput(cwd: string, entry: string): { cwd: string; entry: string }
   validatePackage(pkg: PackageMetadata): void
   /**
@@ -29,9 +27,6 @@ export type BuildMode = {
   ): string[]
   /** Whether a source may claim at most one output file per merged graph. */
   oneOutputPerSource: boolean
-  declarationOptions(
-    options: CompilerOptions | undefined,
-  ): CompilerOptions | undefined
   inputPlugins(
     context: BuildContext,
     dts: boolean,

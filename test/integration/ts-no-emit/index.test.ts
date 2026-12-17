@@ -14,7 +14,9 @@ describe('integration ts-no-emit', () => {
 
     await assertContainFiles(distDir, distFiles)
     await assertFilesContent(distDir, {
-      'index.d.ts': 'declare const _default: () => string;',
+      // TypeScript 7 declares the arrow function as a function.
+      'index.d.ts':
+        /declare (const _default: \(\) => string|function _default\(\): string);/,
     })
   })
 })
