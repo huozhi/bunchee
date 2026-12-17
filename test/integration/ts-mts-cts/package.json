@@ -1,0 +1,10 @@
+{
+  "name": "ts-mts-cts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    }
+  }
+}
