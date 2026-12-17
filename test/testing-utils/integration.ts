@@ -2,11 +2,12 @@ import {
   createSyncTest,
   executeBunchee,
   type ExcuteBuncheeResult,
+  type ExecuteOptions,
 } from './shared'
 
 type IntegrationTestOptions = {
   args?: string[]
-  options?: { env?: NodeJS.ProcessEnv }
+  options?: ExecuteOptions
   abortTimeout?: number
   hookTimeout?: number
   directory: string
