@@ -16,7 +16,6 @@ Release notes: https://github.com/huozhi/bunchee/releases/tag/v7.0.0
 - The `bunchee` package itself is ESM. Replace CommonJS `require('bunchee')` calls with ESM imports.
 - `bunchee prepare` generates ESM-only packages by default. Pass `--cjs` to generate both ESM and CommonJS exports.
 - The old `--prepare` build flag has been removed. Run `bunchee prepare` explicitly.
-- TypeScript 7 projects must install `@typescript/typescript6` for declaration generation.
 
 Complete migration guide: https://github.com/huozhi/bunchee/blob/main/docs/MIGRATION.md
 
@@ -41,11 +40,7 @@ npm install --save-dev bunchee typescript
 
 bunchee 7 requires Node.js 22.12 or newer and targets ES2022 by default.
 
-TypeScript 7 users must also install the official compatibility API package:
-
-```bash
-npm install --save-dev @typescript/typescript6
-```
+Type declarations are generated with the project's own `tsc` (TypeScript 5, 6 or 7).
 
 Migrating from bunchee 6? See the [bunchee 7 migration guide](https://github.com/huozhi/bunchee/blob/main/docs/MIGRATION.md).
 

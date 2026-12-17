@@ -60,7 +60,7 @@ function createDtsPlugin(
     cwd,
     tsConfigPath,
     // Global declarations the tsconfig includes are part of every program.
-    files: [...sources, ...(declarationFiles ?? [])],
+    files: [...sources, ...(declarationFiles?.() ?? [])],
     compilerOptions: {
       noEmitOnError: false,
       checkJs: false,
@@ -81,8 +81,7 @@ function createDtsPlugin(
     respectExternal,
     resolveOptions: {
       paths: tsCompilerOptions?.paths,
-      pathsBase:
-        (tsCompilerOptions as any)?.pathsBasePath ?? tsCompilerOptions?.baseUrl,
+      pathsBase: tsCompilerOptions?.pathsBasePath ?? tsCompilerOptions?.baseUrl,
       baseUrl: tsCompilerOptions?.baseUrl,
     },
   })
