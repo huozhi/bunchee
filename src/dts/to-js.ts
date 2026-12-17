@@ -216,6 +216,9 @@ export function declarationToJs(
   type PieceBuilder = ReturnType<typeof createPiece>
 
   const importTypeNames = new Set<string>()
+  // First in the stand-in, so they lead the chunk's imports as they always
+  // have.
+  const importTypeImports: string[] = []
   function importTypeNamespace(specifier: string): string {
     let local = importTypes.get(specifier)
     if (!local) {
@@ -237,7 +240,9 @@ export function declarationToJs(
         local = `${base}$${i}`
       importTypeNames.add(local)
       importTypes.set(specifier, local)
-      imports.push(`import * as ${local} from ${JSON.stringify(specifier)};`)
+      importTypeImports.push(
+        `import * as ${local} from ${JSON.stringify(specifier)};`,
+      )
     }
     return local
   }
@@ -649,7 +654,7 @@ export function declarationToJs(
     previousEnd = index(item.span.end)
   }
 
-  const lines = [...imports, ...reexports]
+  const lines = [...importTypeImports, ...imports, ...reexports]
   const standIn = (group: Group, name: string) => {
     // After the references, so their positions in the array stay theirs. A
     // name this module binds at the top level is no global here, and the

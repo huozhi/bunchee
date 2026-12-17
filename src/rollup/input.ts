@@ -72,6 +72,10 @@ function createDtsPlugin(
       ...(!tsCompilerOptions?.jsx && { jsx: 'react-jsx' }),
     },
   })
+  // Start the compiler now: it runs in a process of its own, so it works
+  // alongside the JS graphs instead of after them. A failure surfaces when the
+  // first declaration graph waits for it.
+  emitter.ensure().catch(() => {})
   return dts({
     emitter,
     respectExternal,

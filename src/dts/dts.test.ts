@@ -113,8 +113,8 @@ describe('dts bundling', () => {
       'index.d.ts': `import { FC } from 'react';\nexport declare const C: FC;\nexport declare const D: import('react/jsx-runtime').JSX.Element;\n`,
     })
     expect(out['index.d.ts']).toMatchInlineSnapshot(`
-      "import { FC } from 'react';
-      import * as react_jsx_runtime from 'react/jsx-runtime';
+      "import * as react_jsx_runtime from 'react/jsx-runtime';
+      import { FC } from 'react';
 
       declare const C: FC;
       declare const D: react_jsx_runtime.JSX.Element;
