@@ -21,10 +21,4 @@ describe('integration - dts-import-attributes', () => {
     )
     expect(declarations).not.toContain('assert')
   })
-
-  it('builds the JavaScript for an es2026 target', () => {
-    expect(readFileSync(join(distDir, 'index.js'), 'utf-8')).toContain(
-      'const value = 1',
-    )
-  })
 })

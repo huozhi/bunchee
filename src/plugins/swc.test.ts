@@ -15,6 +15,9 @@ describe('toSwcTarget', () => {
   it('turns years swc does not know into the newest it does', () => {
     expect(toSwcTarget('ES2026')).toBe('es2024')
     expect(toSwcTarget('es2025')).toBe('es2024')
+    expect(compilerOptionsToSwc({ target: 'ES2026' }).jsc?.target).toBe(
+      'es2024',
+    )
     // swc fails the whole transform on a target it does not know.
     expect(() =>
       transformSync('export const a = 1', {
