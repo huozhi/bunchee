@@ -75,6 +75,10 @@ export function dts({
       // watcher of its own.
       for (const file of emitter.sourceFiles()) this.addWatchFile(file)
     },
+    buildEnd() {
+      // Sources added to the compilation during this build, see `include`.
+      for (const file of emitter.sourceFiles()) this.addWatchFile(file)
+    },
     watchChange() {
       emitter.invalidate()
     },
@@ -93,7 +97,7 @@ export function dts({
       }
       return { id: source, external: true }
     },
-    load(id) {
+    async load(id) {
       if (!SOURCE_FILE.test(id)) return null
       let code: string
       let mapFile: string | undefined
@@ -103,7 +107,11 @@ export function dts({
       } else if (id.endsWith('.json')) {
         code = jsonDeclaration(readFileSync(id, 'utf-8'))
       } else {
-        const file = emitter.declarationFile(id)
+        let file = emitter.declarationFile(id)
+        if (!file) {
+          await emitter.include(id)
+          file = emitter.declarationFile(id)
+        }
         if (!file) {
           this.warn(`No type declaration was generated for ${id}`)
           code = 'export {};'

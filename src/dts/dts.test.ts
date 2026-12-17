@@ -29,6 +29,7 @@ async function bundle(
           invalidate() {},
           declarationFile: () => undefined,
           sourceFiles: () => [],
+          include: async () => {},
         },
         resolveOptions: {},
       }),

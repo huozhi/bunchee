@@ -30,6 +30,13 @@ export type DeclarationEmitter = {
   ensure(): Promise<void>
   /** Marks the declarations stale, as after a file change in watch mode. */
   invalidate(): void
+  /**
+   * Adds a source the compilation did not reach and emits again. A module can
+   * be part of the bundle without the compiler finding it from the roots: an
+   * extensionless import under `moduleResolution: "nodenext"` does not resolve
+   * for TypeScript, but does for the bundler.
+   */
+  include(source: string): Promise<void>
   /** Where the declaration of a source file is, if one was emitted. */
   declarationFile(source: string): string | undefined
   /**
@@ -56,44 +63,50 @@ export function createDeclarationEmitter({
   process.once('exit', () => rmSync(outDir, { recursive: true, force: true }))
   const root = parse(resolve(cwd)).root
   const configPath = join(outDir, 'tsconfig.json')
-  writeFileSync(
-    configPath,
-    JSON.stringify(
-      {
-        ...(tsConfigPath && { extends: resolve(cwd, tsConfigPath) }),
-        compilerOptions: {
-          ...compilerOptions,
-          declaration: true,
-          emitDeclarationOnly: true,
-          noEmit: false,
-          // Kept for source maps of the declarations, and costs next to nothing.
-          declarationMap: true,
-          sourceMap: false,
-          inlineSourceMap: false,
-          outFile: null,
-          outDir: join(outDir, 'out'),
-          declarationDir: join(outDir, 'out'),
-          rootDir: root,
-          // Watch mode rebuilds re-check only what changed.
-          composite: false,
-          incremental: true,
-          tsBuildInfoFile: join(outDir, 'tsconfig.tsbuildinfo'),
+  const roots = new Set(files)
+  // Rewritten before every run, as `include` can add root files.
+  function writeConfig() {
+    writeFileSync(
+      configPath,
+      JSON.stringify(
+        {
+          ...(tsConfigPath && { extends: resolve(cwd, tsConfigPath) }),
+          compilerOptions: {
+            ...compilerOptions,
+            declaration: true,
+            emitDeclarationOnly: true,
+            noEmit: false,
+            // Kept for source maps of the declarations, and costs next to nothing.
+            declarationMap: true,
+            sourceMap: false,
+            inlineSourceMap: false,
+            outFile: null,
+            outDir: join(outDir, 'out'),
+            declarationDir: join(outDir, 'out'),
+            rootDir: root,
+            // Watch mode rebuilds re-check only what changed.
+            composite: false,
+            incremental: true,
+            tsBuildInfoFile: join(outDir, 'tsconfig.tsbuildinfo'),
+          },
+          files: [...roots],
+          include: [],
         },
-        files,
-        include: [],
-      },
-      null,
-      2,
-    ),
-  )
+        null,
+        2,
+      ),
+    )
+  }
 
   const tsc = resolveTsc(cwd)
   let current: Promise<void> | undefined
   let previous: Promise<void> = Promise.resolve()
   let sourceFiles: string[] = []
+  let batch: Promise<void> | undefined
 
   function run(): Promise<void> {
     const started = startProfile()
+    writeConfig()
     return new Promise<void>((resolvePromise, reject) => {
       execFile(
         process.execPath,
@@ -133,7 +146,7 @@ export function createDeclarationEmitter({
           )
         },
       )
-    }).finally(() => endProfile('dts.emit', started, { files: files.length }))
+    }).finally(() => endProfile('dts.emit', started, { files: roots.size }))
   }
 
   return {
@@ -149,6 +162,18 @@ export function createDeclarationEmitter({
       current = undefined
     },
     sourceFiles: () => sourceFiles,
+    include(source) {
+      if (roots.has(source)) return current ?? Promise.resolve()
+      roots.add(source)
+      // The modules a graph is missing are found together, so they are added
+      // in one run rather than one each.
+      batch ??= new Promise((resolve) => setTimeout(resolve, 0)).then(() => {
+        batch = undefined
+        current = undefined
+        return this.ensure()
+      })
+      return batch
+    },
     declarationFile(source) {
       const file = declarationPath(outDir, root, source)
       if (existsSync(file)) return file
