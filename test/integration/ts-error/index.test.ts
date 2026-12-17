@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { join } from 'path'
-import { existsSync } from 'fs'
 import { createJob } from '../../testing-utils'
 
 describe('integration ts-error', () => {
-  const { distDir, job } = createJob({ directory: __dirname })
+  const { job } = createJob({ directory: __dirname })
 
-  it('should error when ts is not properly resolved', async () => {
-    const { stderr } = job
-    const distFile = join(distDir, './index.js')
-    expect(existsSync(distFile)).toBe(false)
-    expect(stderr).toMatch(/Could not load TypeScript compiler/)
+  // The project's own TypeScript emits the declarations. When its compiler
+  // cannot run, the build fails with the compiler's output.
+  it('should error when the TypeScript compiler fails', async () => {
+    const { code, stderr } = job
+    expect(code).toBe(1)
+    expect(stderr).toMatch(/Failed to generate type declarations/)
+    expect(stderr).toMatch(/Broken TypeScript compiler/)
   })
 })

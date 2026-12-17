@@ -119,10 +119,6 @@ function LatestRelease() {
               Replace the removed <code>--prepare</code> build flag with the{' '}
               <code>bunchee prepare</code> command.
             </li>
-            <li>
-              TypeScript 7 projects need <code>@typescript/typescript6</code>{' '}
-              for declaration generation.
-            </li>
           </ul>
           <p className="mt-3 mb-0 text-xs">
             <a href="https://github.com/huozhi/bunchee/blob/main/docs/MIGRATION.md">

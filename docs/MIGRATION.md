@@ -6,13 +6,10 @@ bunchee 7 requires Node.js 22.12 or newer. Its default JavaScript target is
 now ES2022; pass `--target` or configure `compilerOptions.target` when an older
 output target is required.
 
-TypeScript 5 and 6 continue to work as before. TypeScript 7 no longer exposes
-the JavaScript compiler API bunchee uses to emit declarations, so TypeScript 7
-projects must also install its official compatibility package:
-
-```sh
-npm install --save-dev @typescript/typescript6
-```
+TypeScript 5, 6 and 7 are supported. Declarations are emitted by the
+project's own `tsc`. Earlier bunchee 7 releases required TypeScript 7 projects
+to also install `@typescript/typescript6`; it is no longer needed and can be
+removed.
 
 ## ESM defaults
 

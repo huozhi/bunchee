@@ -94,7 +94,6 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@types/yargs": "^17.0.35",
-    "@typescript/typescript6": "^6.0.2",
     "bunchee": "link:./",
     "cross-env": "^7.0.3",
     "devjar": "^1.5.1",
