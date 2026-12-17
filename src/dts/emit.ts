@@ -8,7 +8,7 @@ import {
 } from 'fs'
 import { Module, createRequire } from 'module'
 import { tmpdir } from 'os'
-import { dirname, join, parse, relative, resolve } from 'path'
+import { dirname, isAbsolute, join, parse, relative, resolve } from 'path'
 import { endProfile, startProfile } from '../lib/profile'
 
 const require = createRequire(import.meta.url)
@@ -32,6 +32,11 @@ export type DeclarationEmitter = {
   invalidate(): void
   /** Where the declaration of a source file is, if one was emitted. */
   declarationFile(source: string): string | undefined
+  /**
+   * The project's own files in the last compilation. A declaration can depend
+   * on any of them through an inferred type, without importing it.
+   */
+  sourceFiles(): string[]
 }
 
 export function createDeclarationEmitter({
@@ -85,20 +90,40 @@ export function createDeclarationEmitter({
   const tsc = resolveTsc(cwd)
   let current: Promise<void> | undefined
   let previous: Promise<void> = Promise.resolve()
+  let sourceFiles: string[] = []
 
   function run(): Promise<void> {
     const started = startProfile()
     return new Promise<void>((resolvePromise, reject) => {
       execFile(
         process.execPath,
-        [tsc, '-p', configPath, '--pretty', String(!!process.stdout.isTTY)],
+        [
+          tsc,
+          '-p',
+          configPath,
+          '--listFiles',
+          '--pretty',
+          String(!!process.stdout.isTTY),
+        ],
         { cwd, maxBuffer: 64 * 1024 * 1024 },
         (error, stdout, stderr) => {
+          const listed: string[] = []
+          const messages: string[] = []
+          for (const line of stdout.split(/\r?\n/)) {
+            if (isAbsolute(line.trim()) && existsSync(line.trim()))
+              listed.push(line.trim())
+            else messages.push(line)
+          }
           // Exit code 2 is "diagnostics present, outputs generated". Type
           // errors do not stop the declarations, as they never have: what
           // is emitted is what the build ships.
-          if (!error || error.code === 2) return resolvePromise()
-          const output = (stdout + stderr).trim()
+          if (!error || error.code === 2) {
+            sourceFiles = listed.filter(
+              (file) => !/[\\/]node_modules[\\/]/.test(file),
+            )
+            return resolvePromise()
+          }
+          const output = (messages.join('\n') + stderr).trim()
           reject(
             new Error(
               output
@@ -123,6 +148,7 @@ export function createDeclarationEmitter({
     invalidate() {
       current = undefined
     },
+    sourceFiles: () => sourceFiles,
     declarationFile(source) {
       const file = declarationPath(outDir, root, source)
       if (existsSync(file)) return file

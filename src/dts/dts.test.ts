@@ -28,6 +28,7 @@ async function bundle(
           ensure: async () => {},
           invalidate() {},
           declarationFile: () => undefined,
+          sourceFiles: () => [],
         },
         resolveOptions: {},
       }),

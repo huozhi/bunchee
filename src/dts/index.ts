@@ -67,6 +67,13 @@ export function dts({
     },
     async buildStart() {
       await emitter.ensure()
+      // Rollup only watches the files it reads itself, and a module here is
+      // read from the compiler's output. Every file of the program is watched
+      // instead: a declaration can change with any of them, such as one whose
+      // types it inlines without importing it. Added here rather than in
+      // `load`, where each would become a transform dependency with a file
+      // watcher of its own.
+      for (const file of emitter.sourceFiles()) this.addWatchFile(file)
     },
     watchChange() {
       emitter.invalidate()
@@ -106,7 +113,9 @@ export function dts({
         }
       }
       declarationMaps.set(id, mapFile)
-      // A module loaded again in watch mode replaces its stand-ins.
+      // A module loaded again in watch mode replaces its stand-ins. Markers
+      // are numbered per load, so the stand-in's code always differs from the
+      // one rollup cached and is never reused with markers dropped here.
       for (const marker of modules.get(id)?.declarations.keys() ?? []) {
         declarations.delete(marker)
       }
