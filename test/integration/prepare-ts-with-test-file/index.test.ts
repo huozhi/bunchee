@@ -1,18 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import fsp from 'fs/promises'
-import { join } from 'path'
-import { assertContainFiles, createJob } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration prepare-ts-with-test-file', () => {
-  const { dir } = createJob({
-    args: ['prepare'],
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname, { args: ['prepare'] })
   it('should contain files', async () => {
-    assertContainFiles(dir, ['package.json'])
-    const pkgJson = JSON.parse(
-      await fsp.readFile(join(dir, './package.json'), 'utf-8'),
-    )
+    expect(out).toSucceed()
+    const pkgJson = JSON.parse(out.read('package.json'))
     expect(pkgJson.files).toContain('dist')
     expect(pkgJson.main).toBe('./dist/index.js')
     expect(pkgJson.module).toBeUndefined()

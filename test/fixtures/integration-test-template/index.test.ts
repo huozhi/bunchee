@@ -1,12 +1,11 @@
-import { describe, it } from 'vitest'
-import { createJob, getFileNamesFromDirectory } from '../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - <name>', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-  })
-  it('should work', async () => {
-    const files = await getFileNamesFromDirectory(distDir)
-    // expect(files).toEqual([])
+  const out = bunchee.once(__dirname)
+
+  it('should work', () => {
+    expect(out).toSucceed()
+    expect(out.dist.files()).toEqual([])
   })
 })

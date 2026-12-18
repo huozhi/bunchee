@@ -1,24 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import {
-  fixture,
-  getFileContents,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 // A bin entry and an `edge-light` condition alongside plain ones. Neither rules
 // merging out: the bin is just another input whose own module gets the shebang,
 // and the condition puts its entry in a separate group because it resolves
 // sibling imports differently.
-const fx = fixture(__dirname)
 
 async function build(env: NodeJS.ProcessEnv = {}) {
-  const result = await fx.build({ env })
+  const result = await bunchee.run(__dirname, { env })
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
   return {
     stdout: result.stdout,
-    files: await getFileNamesFromDirectory(fx.distDir),
-    contents: await getFileContents(fx.distDir),
+    files: result.dist.files(),
+    contents: result.dist.contents(),
   }
 }
 

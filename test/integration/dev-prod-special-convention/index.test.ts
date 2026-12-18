@@ -1,11 +1,11 @@
-import { describe, it } from 'vitest'
-import { createJob, assertFilesContent } from '../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../testing-utils'
 
 describe('integration dev-prod-special-convention', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should work with dev prod and special optimize conditions', async () => {
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistContent({
       'index.react-server.mjs': 'index.react-server',
       'index.development.js': /'index.default'/,
       'index.development.mjs': /'index.default'/,

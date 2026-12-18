@@ -1,12 +1,8 @@
-import { describe, it } from 'vitest'
-import {
-  assertContainFiles,
-  createJob,
-  assertFilesContent,
-} from '../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - ts-exports-multiple-conditions', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should generate proper assets', async () => {
     const distFiles = [
@@ -23,8 +19,8 @@ describe('integration - ts-exports-multiple-conditions', () => {
       'index.workerd.d.ts',
       'index.edge-light.d.ts',
     ]
-    assertContainFiles(distDir, distFiles)
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistFiles(distFiles)
+    expect(out).toHaveDistContent({
       'index.js': (code) => code.includes("const runtime = 'node'"),
       'index.cjs': (code) => code.includes("const runtime = 'node'"),
       'index.browser.js': (code) => code.includes("const runtime = 'browser'"),

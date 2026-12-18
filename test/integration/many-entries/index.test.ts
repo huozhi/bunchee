@@ -1,22 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import {
-  fixture,
-  getFileContents,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 // Nine entries with no directive layers: every entry merges into one graph per
 // output.
-const fx = fixture(__dirname)
 
 async function build(env: NodeJS.ProcessEnv = {}) {
-  const result = await fx.build({ env })
+  const result = await bunchee.run(__dirname, { env })
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
   return {
     stdout: result.stdout,
-    files: await getFileNamesFromDirectory(fx.distDir),
-    contents: await getFileContents(fx.distDir),
+    files: result.dist.files(),
+    contents: result.dist.contents(),
   }
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { runCli, stripANSIColor } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration swc-helpers-warning', () => {
   it('should warn when stage-3 decorators emit @swc/helpers but it is not installed', async () => {
@@ -40,16 +40,15 @@ describe('integration swc-helpers-warning', () => {
         'utf-8',
       )
 
-      const { stderr, distDir } = await runCli({
-        directory: tmpDir,
+      const out = await bunchee.run(tmpDir, {
         args: ['src/index.js', '-o', 'dist/index.js'],
       })
 
-      const cleanStderr = stripANSIColor(stderr)
+      const cleanStderr = out.stderr
       expect(cleanStderr).toContain('Your build output imports "@swc/helpers"')
       expect(cleanStderr).toContain('pnpm add @swc/helpers')
 
-      const output = fs.readFileSync(path.join(distDir, 'index.js'), 'utf-8')
+      const output = out.dist.read('index.js')
       expect(output).toMatchInlineSnapshot(`
         "import { _ } from '@swc/helpers/_/_apply_decs_2203_r';
 

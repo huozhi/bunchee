@@ -1,25 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import {
-  fixture,
-  getFileContents,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
-const fx = fixture(__dirname)
 const PROFILE_PREFIX = 'BUNCHEE_PROFILE '
 
 describe('integration - dts-program-reuse', () => {
   it('emits the declarations of every graph in one compiler run', async () => {
-    const result = await fx.build({
+    const result = await bunchee.run(__dirname, {
       env: { PROFILE: '1' },
     })
 
     expect(result.stderr).toBe('')
     expect(result.code).toBe(0)
 
-    const files = await getFileNamesFromDirectory(fx.distDir)
-    const contents = await getFileContents(fx.distDir)
+    const files = result.dist.files()
+    const contents = result.dist.contents()
     expect(files).toEqual([
+      '_shared.d.mts',
       '_shared.d.ts',
       '_shared.js',
       '_shared.mjs',

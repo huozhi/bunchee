@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import {
-  assertFilesContent,
-  createJob,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration shared-module', () => {
-  const { distDir, job } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should split shared module into one chunk layer', async () => {
-    const jsFiles = await getFileNamesFromDirectory(distDir)
+    const jsFiles = out.dist.files()
     expect(jsFiles).toEqual([
       '_internal/index.cjs',
       '_internal/index.js',
@@ -29,12 +25,12 @@ describe('integration shared-module', () => {
     ])
 
     // In index.react-server.js, it should refers to _internal/index.react-server.js
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistContent({
       'index.react-server.js': `'./_internal/index.react-server.js'`,
       './_internal/index.react-server.js': 'internal:react-server',
     })
 
     // Hide private shared module
-    expect(job.stdout).not.toContain('./lib/_util')
+    expect(out.stdout).not.toContain('./lib/_util')
   })
 })

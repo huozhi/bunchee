@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createJob, getFileContents } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - shared-module-special-condition', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname)
   it('should work', async () => {
-    const contents = await getFileContents(distDir)
+    const contents = out.dist.contents()
     const files = [
       'index.development.js',
       'index.production.js',

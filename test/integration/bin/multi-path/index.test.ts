@@ -1,11 +1,7 @@
 import fs from 'fs/promises'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import {
-  assertFilesContent,
-  createJob,
-  isWindows,
-} from '../../../testing-utils'
+import { bunchee, isWindows } from '../../../testing-utils'
 
 describe('integration bin/multi-path', () => {
   // TODO: handle the transform error on windows
@@ -19,12 +15,10 @@ describe('integration bin/multi-path', () => {
     await fs.mkdir(path.join(__dirname, 'dist'), { recursive: true })
   })
 
-  const { distDir, job } = createJob({
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname)
   it('should work with bin as multi path', async () => {
-    expect(job.stderr).not.toContain('Declared output does not exist on disk')
-    await assertFilesContent(distDir, {
+    expect(out.stderr).not.toContain('Declared output does not exist on disk')
+    expect(out).toHaveDistContent({
       'bin/a.js': '#!/usr/bin/env node',
       'bin/b.js': '#!/usr/bin/env node',
     })

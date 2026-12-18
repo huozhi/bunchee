@@ -1,12 +1,9 @@
 import { expect, test } from 'vitest'
-import { createJob, getFileContents } from '../../testing-utils'
-const { job, distDir } = createJob({
-  directory: __dirname,
-  args: ['--unbundle'],
-})
+import { bunchee } from '../../testing-utils'
+const out = bunchee.once(__dirname, { args: ['--unbundle'] })
 test('condition graphs keep their own internal module suffix and env replacement', async () => {
-  expect(job.code).toBe(0)
-  const files = await getFileContents(distDir)
+  expect(out.code).toBe(0)
+  const files = out.dist.contents()
   for (const condition of [
     'development',
     'production',
@@ -25,7 +22,7 @@ test('condition graphs keep their own internal module suffix and env replacement
 })
 
 test('nested conditions preserve the filename suffix order', async () => {
-  const files = await getFileContents(distDir)
+  const files = out.dist.contents()
   expect(files['combined.development.react-server.js']).toContain(
     "'./utils/env.development.react-server.js'",
   )
@@ -35,7 +32,7 @@ test('nested conditions preserve the filename suffix order', async () => {
 })
 
 test('a condition graph made only of a subpath entry shares the build-wide source root', async () => {
-  const files = await getFileContents(distDir)
+  const files = out.dist.contents()
   // Only `./client` has a react-server file, yet its shared module still
   // lands under utils/ rather than being rejected as outside the root.
   expect(files['client/index.react-server.js']).toContain(
@@ -47,7 +44,7 @@ test('a condition graph made only of a subpath entry shares the build-wide sourc
 test('declarations are emitted once per format, not per runtime condition', async () => {
   // TypeScript does not resolve types through react-server, development or
   // edge-light, so condition-specific declarations would never be read.
-  const files = await getFileContents(distDir)
+  const files = out.dist.contents()
   expect(files['index.d.ts']).toContain("'./utils/env.js'")
   expect(files['utils/env.d.ts']).toContain('mode')
   expect(

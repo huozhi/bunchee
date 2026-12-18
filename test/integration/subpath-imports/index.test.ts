@@ -1,12 +1,10 @@
-import { describe, it } from 'vitest'
-import { assertFilesContent, createJob } from '../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../testing-utils'
 
 describe('integration shared-module', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname)
   it('should split shared module into one chunk layer', async () => {
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistContent({
       'index.js': `const dep = 'polyfill-dep'`,
     })
   })

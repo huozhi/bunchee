@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { createJob } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - success arg', () => {
-  const { job } = createJob({
-    directory: __dirname,
+  const out = bunchee.once(__dirname, {
     args: ['--success', 'node dist/index.js'],
   })
 
   it('should work', async () => {
-    console.log(job.stdout + job.stderr)
-    expect(job.code).toBe(0)
-    expect(job.stdout).toContain('Log from --success')
+    console.log(out.stdout + out.stderr)
+    expect(out.code).toBe(0)
+    expect(out.stdout).toContain('Log from --success')
   })
 })

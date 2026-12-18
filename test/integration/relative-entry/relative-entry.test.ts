@@ -1,11 +1,11 @@
-import { describe, it } from 'vitest'
-import { assertFilesContent, createJob } from '../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../testing-utils'
 
 describe('integration relative-entry', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should generate proper assets for each exports', async () => {
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistContent({
       'index.js': `from './relative.js'`,
     })
   })

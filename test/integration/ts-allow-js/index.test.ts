@@ -1,17 +1,13 @@
-import { describe, it } from 'vitest'
-import {
-  assertContainFiles,
-  assertFilesContent,
-  createJob,
-} from '../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - ts-allow-js', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should generate proper assets', async () => {
     const distFiles = ['index.js', 'index.d.ts']
-    await assertContainFiles(distDir, distFiles)
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistFiles(distFiles)
+    expect(out).toHaveDistContent({
       'index.d.ts': 'declare function _default(): string;',
     })
   })

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createJob, getFileNamesFromDirectory } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration shared-module-es-only', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should only emit esm files for private shared modules used by esm exports', async () => {
-    const files = await getFileNamesFromDirectory(distDir)
+    const files = out.dist.files()
     expect(files).toEqual([
       '_shared.d.ts',
       '_shared.js',

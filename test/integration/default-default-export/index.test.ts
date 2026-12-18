@@ -1,25 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import {
-  getFileNamesFromDirectory,
-  createJob,
-  getFileContents,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - default-default-export', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should not export esm module in cjs file', async () => {
-    const distFiles = await getFileNamesFromDirectory(distDir)
+    const distFiles = out.dist.files()
     expect(distFiles).toEqual([
       'a.cjs',
+      'a.d.cts',
       'a.d.ts',
       'a.js',
       'b.cjs',
+      'b.d.cts',
       'b.d.ts',
       'b.js',
       'c.js',
     ])
-    const contents = await getFileContents(distDir)
+    const contents = out.dist.contents()
     expect(contents['a.cjs']).toMatchInlineSnapshot(`
       "var b = require('./b.cjs');
 

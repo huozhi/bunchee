@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { promises as fsp } from 'fs'
 import { join } from 'path'
-import { assertContainFiles, createJob } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration pkg-exports-default', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should generate proper assets with js', async () => {
     const distFiles = ['index.cjs', 'index.mjs']
-    await assertContainFiles(distDir, distFiles)
-    const cjsFile = await fsp.readFile(join(distDir, 'index.cjs'), {
+    expect(out).toHaveDistFiles(distFiles)
+    const cjsFile = await fsp.readFile(join(out.dist.dir, 'index.cjs'), {
       encoding: 'utf-8',
     })
     expect(cjsFile).toContain(

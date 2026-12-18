@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createJob,
-  assertFilesContent,
-  getChunkFileNamesFromLog,
-  stripANSIColor,
-} from '../../testing-utils'
+import { bunchee, getChunkFileNamesFromLog } from '../../testing-utils'
 
 describe('integration multi-types', () => {
-  const { distDir, job } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should contain files', async () => {
-    const { stdout } = job
+    const { stdout } = out
     const contentsRegex = {
       'index.js': /'index'/,
       // types
@@ -19,7 +14,7 @@ describe('integration multi-types', () => {
       'index.d.cts': `declare const index`,
     }
 
-    await assertFilesContent(distDir, contentsRegex)
+    expect(out).toHaveDistContent(contentsRegex)
 
     const log = `\
       dist/index.cjs
@@ -29,7 +24,7 @@ describe('integration multi-types', () => {
       dist/index.d.cts
     `
 
-    const rawStdout = stripANSIColor(stdout)
+    const rawStdout = stdout
     getChunkFileNamesFromLog(log).forEach((chunk: string) => {
       expect(rawStdout).toContain(chunk)
     })

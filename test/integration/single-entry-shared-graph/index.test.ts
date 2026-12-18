@@ -2,16 +2,13 @@ import { expect, test } from 'vitest'
 import { createRequire } from 'module'
 import path from 'path'
 import { pathToFileURL } from 'url'
-import { getFileContents, runCli } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 test('shares one JS and one declaration graph across single-entry formats', async () => {
-  const { code, stdout, stderr, distDir } = await runCli({
-    directory: __dirname,
-    options: { env: { PROFILE: '1' } },
-  })
-  expect(code).toBe(0)
-  expect(stderr).toBe('')
-  const events = stdout
+  const out = await bunchee.run(__dirname, { env: { PROFILE: '1' } })
+  expect(out.code).toBe(0)
+  expect(out.stderr).toBe('')
+  const events = out.stdout
     .split('\n')
     .filter((line) => line.startsWith('BUNCHEE_PROFILE '))
     .map((line) => JSON.parse(line.slice('BUNCHEE_PROFILE '.length)))
@@ -22,12 +19,13 @@ test('shares one JS and one declaration graph across single-entry formats', asyn
   ])
   expect(graphs.every((event) => event.details.inputs === 1)).toBe(true)
 
-  const files = await getFileContents(distDir)
+  const files = out.dist.contents()
   expect(files['index.d.ts']).toContain('declare const answer: number')
   expect(files['index.d.cts']).toContain('declare const answer: number')
   const require = createRequire(import.meta.url)
-  expect(require(path.join(distDir, 'index.cjs')).answer).toBe(42)
+  expect(require(path.join(out.dist.dir, 'index.cjs')).answer).toBe(42)
   expect(
-    (await import(pathToFileURL(path.join(distDir, 'index.js')).href)).answer,
+    (await import(pathToFileURL(path.join(out.dist.dir, 'index.js')).href))
+      .answer,
   ).toBe(42)
 })

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createJob } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration js-bad-configured-types', () => {
-  const { job } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should error when types is not correctly configured', async () => {
-    const { code, stderr } = job
+    const { code, stderr } = out
     expect(code).toBe(0)
 
     expect(stderr).toContain(

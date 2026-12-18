@@ -1,12 +1,10 @@
-import { describe, it } from 'vitest'
-import { assertFilesContent, createJob } from '../../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../../testing-utils'
 
 describe('integration bin/cts', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname)
   it('should work with bin as .cts extension', async () => {
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistContent({
       'bin/index.cjs': '#!/usr/bin/env node',
     })
   })

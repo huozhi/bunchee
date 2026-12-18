@@ -1,22 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import {
-  assertContainFiles,
-  createJob,
-  getFileContents,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration types-condition-first', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should emit declarations, not JS, when types nests the format conditions', async () => {
-    await assertContainFiles(distDir, [
+    expect(out).toHaveDistFiles([
       'index.js',
       'index.cjs',
       'index.d.mts',
       'index.d.cts',
     ])
 
-    const contents = await getFileContents(distDir)
+    const contents = out.dist.contents()
 
     // Regression: `types.import` used to be classified by its last condition
     // (`import`), so the JS bundle was written into the .d.mts/.d.cts files.

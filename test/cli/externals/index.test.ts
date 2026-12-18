@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import fs from 'fs'
-import { runCli } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('cli', () => {
   it(`cli external should work properly`, async () => {
-    const { code, distFile } = await runCli({
-      directory: __dirname,
+    const out = await bunchee.run(__dirname, {
       args: [
         'with-externals.js',
         '-o',
@@ -14,16 +12,14 @@ describe('cli', () => {
         '@huozhi/testing-package',
       ],
     })
-    const content = fs.readFileSync(distFile, { encoding: 'utf-8' })
-
-    expect(content.includes('@@test_expected_string@@')).toBe(false)
-    expect(content.includes('bar-package')).toBe(true)
-    expect(code).toBe(0)
+    expect(out).toSucceed()
+    const content = out.dist.read('with-externals.bundle.js')
+    expect(content).not.toContain('@@test_expected_string@@')
+    expect(content).toContain('bar-package')
   })
 
   it(`cli no-externals should work properly`, async () => {
-    const { code, distFile } = await runCli({
-      directory: __dirname,
+    const out = await bunchee.run(__dirname, {
       args: [
         'with-externals.js',
         '--no-external',
@@ -31,10 +27,9 @@ describe('cli', () => {
         'dist/with-externals.bundle.js',
       ],
     })
-    const content = fs.readFileSync(distFile, { encoding: 'utf-8' })
-
-    expect(content.includes('@@test_expected_string@@')).toBe(true)
-    expect(content.includes('bar-package')).toBe(true)
-    expect(code).toBe(0)
+    expect(out).toSucceed()
+    const content = out.dist.read('with-externals.bundle.js')
+    expect(content).toContain('@@test_expected_string@@')
+    expect(content).toContain('bar-package')
   })
 })

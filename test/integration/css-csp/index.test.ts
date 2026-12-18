@@ -4,7 +4,7 @@ import http from 'http'
 import type { AddressInfo } from 'net'
 import path from 'path'
 import { expect, test } from 'vitest'
-import { createJob } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 // Builds a package that imports CSS, serves it under a Content Security
 // Policy without 'unsafe-inline' in style-src, and loads it in headless
@@ -33,7 +33,7 @@ function findChrome(): string | undefined {
 }
 
 const chrome = findChrome()
-const { job, dir } = createJob({ directory: __dirname })
+const out = bunchee.once(__dirname)
 
 function serve(): Promise<http.Server> {
   const types: Record<string, string> = {
@@ -41,8 +41,8 @@ function serve(): Promise<http.Server> {
     '.js': 'text/javascript',
   }
   const server = http.createServer((req, res) => {
-    const file = path.join(dir, new URL(req.url!, 'http://x').pathname)
-    if (!file.startsWith(dir) || !existsSync(file)) {
+    const file = path.join(out.dir, new URL(req.url!, 'http://x').pathname)
+    if (!file.startsWith(out.dir) || !existsSync(file)) {
       res.writeHead(404).end()
       return
     }
@@ -87,7 +87,7 @@ test.skipIf(!chrome && !(process.env.CI && process.platform === 'linux'))(
   'imported CSS applies under a CSP that blocks inline styles',
   async () => {
     expect(chrome, 'Chrome is required for this test on CI').toBeDefined()
-    expect(job.code).toBe(0)
+    expect(out.code).toBe(0)
     const server = await serve()
     try {
       const { port } = server.address() as AddressInfo

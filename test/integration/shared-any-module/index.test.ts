@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import {
-  assertFilesContent,
-  createJob,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration shared-module', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should split all shared module into different chunks', async () => {
-    const jsFiles = await getFileNamesFromDirectory(distDir)
+    const jsFiles = out.dist.files()
     expect(jsFiles).toEqual([
       '_internal/util-a.d.ts',
       '_internal/util-a.js',
@@ -22,7 +18,7 @@ describe('integration shared-module', () => {
       'private/_nested/util-c.js',
     ])
 
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistContent({
       'export-a.js': `'./_internal/util-a.js'`,
       'export-b.js': `'./_internal/util-b.js'`,
       'export-c.js': `'./private/_nested/util-c.js'`,

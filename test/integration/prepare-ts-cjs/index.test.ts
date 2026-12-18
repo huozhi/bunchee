@@ -1,23 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import fsp from 'fs/promises'
-import { join } from 'path'
-import {
-  assertContainFiles,
-  createJob,
-  stripANSIColor,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration prepare-ts-cjs', () => {
-  const { dir, job } = createJob({
-    args: ['prepare', '--cjs'],
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname, { args: ['prepare', '--cjs'] })
 
   it('should contain files', async () => {
-    const { stdout } = job
-    await assertContainFiles(dir, ['package.json', 'tsconfig.json'])
+    expect(out).toSucceed()
+    expect(out.exists('tsconfig.json')).toBe(true)
 
-    const tsconfig = await fsp.readFile(join(dir, './tsconfig.json'), 'utf-8')
+    const tsconfig = out.read('tsconfig.json')
 
     expect(tsconfig).toMatchInlineSnapshot(`
       "{
@@ -32,9 +23,7 @@ describe('integration prepare-ts-cjs', () => {
       }"
     `)
 
-    const pkgJson = JSON.parse(
-      await fsp.readFile(join(dir, './package.json'), 'utf-8'),
-    )
+    const pkgJson = JSON.parse(out.read('package.json'))
     expect(pkgJson.files).toContain('dist')
     expect(pkgJson.bin).toEqual({
       cli: './dist/bin/cli.js',
@@ -77,7 +66,7 @@ describe('integration prepare-ts-cjs', () => {
         .    : index.ts
       ✓ Configured `exports` in package.json
     */
-    expect(stripANSIColor(stdout)).toMatchInlineSnapshot(`
+    expect(out.stdout).toMatchInlineSnapshot(`
       "Detected using TypeScript but tsconfig.json is missing, created a tsconfig.json for you.
       Discovered binaries entries:
         ./cli: cli.ts
