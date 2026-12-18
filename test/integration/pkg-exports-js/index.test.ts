@@ -1,11 +1,11 @@
-import { describe, it } from 'vitest'
-import { assertContainFiles, createJob } from '../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../testing-utils'
 
 describe('integration pkg-exports-js', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should generate proper assets with js', async () => {
     const distFiles = ['index.cjs', 'index.mjs', 'index.esm.js']
-    assertContainFiles(distDir, distFiles)
+    expect(out).toHaveDistFiles(distFiles)
   })
 })

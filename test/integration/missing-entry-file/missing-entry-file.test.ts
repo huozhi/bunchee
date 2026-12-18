@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { createJob, getFileNamesFromDirectory } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - missing-entry-file', () => {
-  const { distDir, job } = createJob({
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname)
   it('should work', async () => {
-    const files = await getFileNamesFromDirectory(distDir)
+    const files = out.dist.files()
     expect(files).toEqual(['index.js'])
 
-    const { stderr } = job
+    const { stderr } = out
     expect(stderr).toContain(
       'The following exports are defined in package.json but missing source files:',
     )

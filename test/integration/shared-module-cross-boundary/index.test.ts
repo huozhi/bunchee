@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createJob,
-  getFileNamesFromDirectory,
-  getFileContents,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - shared-module-cross-boundary', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname)
 
   it('should split shared module into separate chunk when imported by both client and server', async () => {
-    const jsFiles = await getFileNamesFromDirectory(distDir)
+    const jsFiles = out.dist.files()
 
     // Verify that a shared chunk is created for the cross-boundary shared module
     // The shared module should NOT be inlined into either client or server chunks
@@ -43,7 +37,7 @@ describe('integration - shared-module-cross-boundary', () => {
   })
 
   it('should have client and server chunks import from the cross-boundary shared chunk', async () => {
-    const fileContents = await getFileContents(distDir)
+    const fileContents = out.dist.contents()
 
     // Find the cross-boundary shared chunk filename (shared between client and server)
     const crossBoundarySharedChunk = Object.keys(fileContents).find(
@@ -95,7 +89,7 @@ describe('integration - shared-module-cross-boundary', () => {
   })
 
   it('should NOT have server chunk importing from client chunk', async () => {
-    const fileContents = await getFileContents(distDir)
+    const fileContents = out.dist.contents()
 
     // Find client and server boundary chunks
     const clientChunks = Object.keys(fileContents).filter(
@@ -119,7 +113,7 @@ describe('integration - shared-module-cross-boundary', () => {
   })
 
   it('should allow same-layer client modules to share code without cross-boundary issues', async () => {
-    const fileContents = await getFileContents(distDir)
+    const fileContents = out.dist.contents()
     const jsFiles = Object.keys(fileContents).filter(
       (f) => f.endsWith('.js') && !f.endsWith('.d.ts'),
     )

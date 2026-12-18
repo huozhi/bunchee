@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createJob,
-  getFileContents,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - split-common-chunks', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname)
   it('should work', async () => {
-    const files = await getFileNamesFromDirectory(distDir)
-    const fileContents = await getFileContents(distDir)
+    const files = out.dist.files()
+    const fileContents = out.dist.contents()
     expect(files).toMatchInlineSnapshot(`
       [
         "bar.cjs",

@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createJob, assertContainFiles } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration basic-jsx', () => {
-  const { job, distDir } = createJob({
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname)
   it('should work with basic JSX format', async () => {
-    const { stdout, stderr } = job
+    const { stdout, stderr } = out
     expect(stderr + stdout).not.toContain('(swc plugin)')
-    assertContainFiles(distDir, ['index.js', 'index.mjs'])
+    expect(out).toHaveDistFiles(['index.js', 'index.mjs'])
   })
 })

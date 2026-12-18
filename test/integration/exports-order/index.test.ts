@@ -1,27 +1,21 @@
 import { expect, describe, it } from 'vitest'
-import {
-  createJob,
-  assertContainFiles,
-  assertFilesContent,
-  getFileContents,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration exports-order', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should work with exports order', async () => {
-    const files = await getFileNamesFromDirectory(distDir)
-    const contents = await getFileContents(distDir)
+    const files = out.dist.files()
+    const contents = out.dist.contents()
     expect(files).toEqual([
       'a.cjs',
-      // 'a.d.cts',
+      'a.d.cts',
       'a.d.ts',
       'a.edge-light.d.ts',
       'a.edge-light.js',
       'a.js',
       'index.cjs',
-      // 'index.d.cts',
+      'index.d.cts',
       'index.d.ts',
       'index.edge-light.d.ts',
       'index.edge-light.js',

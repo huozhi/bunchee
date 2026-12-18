@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createJob, stripANSIColor } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 const getOutputSizeColumnIndex = (line: string): number => {
   let match
@@ -10,7 +10,7 @@ const getOutputSizeColumnIndex = (line: string): number => {
 }
 
 describe('integration output', () => {
-  const { job } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should match output with exports', async () => {
     /*
@@ -23,8 +23,8 @@ describe('integration output', () => {
     ./foo            dist/foo.js                 103 B
     */
 
-    const { stdout } = job
-    const lines = stripANSIColor(stdout).split('\n')
+    const { stdout } = out
+    const lines = stdout.split('\n')
     const [tableHeads, ...restLines] = lines
     const cliLine = restLines.find((line) => line.includes('cli'))!
     const indexLine = restLines.find(

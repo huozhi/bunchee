@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createJob } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - conflicted-entry', () => {
-  const { job } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
   it('should error on conflicted entries', async () => {
-    const { code, stderr } = job
+    const { code, stderr } = out
     expect(code).toBe(1)
     expect(stderr).toContain('Conflicted entry files found for entries: ./foo')
   })

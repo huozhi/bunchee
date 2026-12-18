@@ -1,13 +1,10 @@
 import { expect, describe, it } from 'vitest'
-import { createJob, getFileNamesFromDirectory } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - sourcemap-dts', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-    args: ['--sourcemap'],
-  })
+  const out = bunchee.once(__dirname, { args: ['--sourcemap'] })
   it('should not generate sourcemap for types', async () => {
-    const files = await getFileNamesFromDirectory(distDir)
+    const files = out.dist.files()
     expect(files).toEqual(['index.d.ts', 'index.js', 'index.js.map'])
   })
 })

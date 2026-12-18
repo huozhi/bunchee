@@ -1,11 +1,11 @@
-import { describe, it } from 'vitest'
-import { assertFilesContent, createJob } from '../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../testing-utils'
 
 describe('integration nested-exports', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should work with nested path in exports', async () => {
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistContent({
       'foo/bar.js': "'foo.bar'",
     })
   })

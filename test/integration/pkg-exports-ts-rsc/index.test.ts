@@ -1,11 +1,11 @@
-import { describe, it } from 'vitest'
-import { assertFilesContent, createJob } from '../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee } from '../../testing-utils'
 
 describe('integration pkg-exports-ts-rsc', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should generate proper assets for rsc condition with ts', async () => {
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistContent({
       './index.mjs': /const shared = true/,
       './react-server.mjs': /'react-server'/,
       './react-native.js': /'react-native'/,

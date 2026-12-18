@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { promises as fsp } from 'fs'
 import { join } from 'path'
-import { assertContainFiles, createJob } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration wildcard-mixed', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should generate proper assets for mixed wildcard and normal exports', async () => {
     const distFiles = [
@@ -16,47 +16,50 @@ describe('integration wildcard-mixed', () => {
       'components/button.js',
       'components/input.js',
     ]
-    await assertContainFiles(distDir, distFiles)
+    expect(out).toHaveDistFiles(distFiles)
 
     // Verify normal exports
-    const indexFile = await fsp.readFile(join(distDir, 'index.js'), {
+    const indexFile = await fsp.readFile(join(out.dist.dir, 'index.js'), {
       encoding: 'utf-8',
     })
     expect(indexFile).toContain('main export')
 
-    const utilsFile = await fsp.readFile(join(distDir, 'utils.js'), {
+    const utilsFile = await fsp.readFile(join(out.dist.dir, 'utils.js'), {
       encoding: 'utf-8',
     })
     expect(utilsFile).toContain('utils')
 
-    const liteFile = await fsp.readFile(join(distDir, 'lite.js'), {
+    const liteFile = await fsp.readFile(join(out.dist.dir, 'lite.js'), {
       encoding: 'utf-8',
     })
     expect(liteFile).toContain('lite')
 
     // Verify wildcard exports
-    const fooFile = await fsp.readFile(join(distDir, 'features/foo.js'), {
+    const fooFile = await fsp.readFile(join(out.dist.dir, 'features/foo.js'), {
       encoding: 'utf-8',
     })
     expect(fooFile).toContain('foo feature')
 
-    const barFile = await fsp.readFile(join(distDir, 'features/bar.js'), {
+    const barFile = await fsp.readFile(join(out.dist.dir, 'features/bar.js'), {
       encoding: 'utf-8',
     })
     expect(barFile).toContain('bar feature')
 
     // Verify another wildcard pattern
     const buttonFile = await fsp.readFile(
-      join(distDir, 'components/button.js'),
+      join(out.dist.dir, 'components/button.js'),
       {
         encoding: 'utf-8',
       },
     )
     expect(buttonFile).toContain('button component')
 
-    const inputFile = await fsp.readFile(join(distDir, 'components/input.js'), {
-      encoding: 'utf-8',
-    })
+    const inputFile = await fsp.readFile(
+      join(out.dist.dir, 'components/input.js'),
+      {
+        encoding: 'utf-8',
+      },
+    )
     expect(inputFile).toContain('input component')
   })
 
@@ -66,18 +69,18 @@ describe('integration wildcard-mixed', () => {
     // Both should result in the same output file, which is fine
 
     // Verify that foo (defined as both normal and wildcard) works
-    const fooFile = await fsp.readFile(join(distDir, 'features/foo.js'), {
+    const fooFile = await fsp.readFile(join(out.dist.dir, 'features/foo.js'), {
       encoding: 'utf-8',
     })
     expect(fooFile).toContain('foo feature')
 
     // Verify that bar (only in wildcard) still works
-    const barFile = await fsp.readFile(join(distDir, 'features/bar.js'), {
+    const barFile = await fsp.readFile(join(out.dist.dir, 'features/bar.js'), {
       encoding: 'utf-8',
     })
     expect(barFile).toContain('bar feature')
 
     // Both files should exist
-    await assertContainFiles(distDir, ['features/foo.js', 'features/bar.js'])
+    expect(out).toHaveDistFiles(['features/foo.js', 'features/bar.js'])
   })
 })

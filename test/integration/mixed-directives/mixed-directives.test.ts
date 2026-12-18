@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { getFileContents, createJob } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - mixed-directives', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname)
   it('should work with js only project', async () => {
-    const fileContents = await getFileContents(distDir)
+    const fileContents = out.dist.contents()
 
     expect(fileContents).toMatchInlineSnapshot(`
       {

@@ -4,27 +4,22 @@ import { promisify } from 'util'
 import os from 'os'
 import path from 'path'
 import { pathToFileURL } from 'url'
-import {
-  createJob,
-  getFileContents,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 const exec = promisify(execFile)
 const execShell = promisify(execCallback)
-const { job, dir, distDir } = createJob({
-  directory: __dirname,
+const out = bunchee.once(__dirname, {
   args: ['--unbundle', '--runtime', 'node'],
 })
 
 test('resources, vendored dependencies, and virtual helpers get stable names', async () => {
-  expect(job.code).toBe(0)
-  expect(job.stdout).toContain(
+  expect(out.code).toBe(0)
+  expect(out.stdout).toContain(
     '1 module from node_modules was inlined to _vendor/',
   )
   // Exact names: virtual modules wrap absolute paths, and none of them may
   // leak into a published file name.
-  expect(await getFileNamesFromDirectory(distDir)).toEqual([
+  expect(out.dist.files()).toEqual([
     '_vendor/unbundle-dep/lib/index.cjs',
     '_vendor/unbundle-dep/lib/index.js',
     '_virtual/_vendor_unbundle-dep_lib_index.cjs_commonjs-es-import.cjs',
@@ -35,6 +30,7 @@ test('resources, vendored dependencies, and virtual helpers get stable names', a
     '_virtual/native-addon_addon.node.js',
     '_virtual/wasmHelpers.cjs',
     '_virtual/wasmHelpers.js',
+    'addon.node',
     'data.json.cjs',
     'data.json.js',
     'empty.wasm.cjs',
@@ -46,7 +42,7 @@ test('resources, vendored dependencies, and virtual helpers get stable names', a
     'tpl.txt.cjs',
     'tpl.txt.js',
   ])
-  const files = await getFileContents(distDir)
+  const files = out.dist.contents()
   for (const ext of ['js', 'cjs']) {
     expect(files[`style.css.${ext}`]).toContain('function __insertCSS')
     expect(files[`index.${ext}`]).not.toContain('function __insertCSS')
@@ -55,7 +51,7 @@ test('resources, vendored dependencies, and virtual helpers get stable names', a
 
 test('both formats run, including the native addon and the vendored dependency', async () => {
   for (const ext of ['js', 'cjs']) {
-    const url = pathToFileURL(path.join(distDir, `index.${ext}`)).href
+    const url = pathToFileURL(path.join(out.dist.dir, `index.${ext}`)).href
     const { stdout } = await exec(process.execPath, [
       '--input-type=module',
       '-e',
@@ -79,7 +75,7 @@ test('npm pack publishes every unbundled file, including _vendor and _virtual', 
   const { stdout } = await execShell(
     'npm pack --dry-run --json --ignore-scripts',
     {
-      cwd: dir,
+      cwd: out.dir,
       env: {
         ...process.env,
         npm_config_cache: path.join(os.tmpdir(), 'bunchee-unbundle-npm-cache'),
@@ -91,9 +87,6 @@ test('npm pack publishes every unbundled file, including _vendor and _virtual', 
     .map((file: { path: string }) => file.path)
     .filter((file: string) => file.startsWith('dist/'))
     .sort()
-  const built = (await getFileNamesFromDirectory(distDir))
-    .map((file) => `dist/${file}`)
-    .concat('dist/addon.node')
-    .sort()
+  const built = out.dist.files().map((file) => `dist/${file}`)
   expect(packed).toEqual(built)
 })

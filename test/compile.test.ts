@@ -1,7 +1,13 @@
 import { expect, it } from 'vitest'
 import fs, { promises as fsp } from 'fs'
-import { resolve, dirname, extname } from 'path'
-import { existsFile, fixture, fullExtension } from './testing-utils'
+import { basename, resolve, dirname, extname } from 'path'
+import { fixture } from './testing-utils'
+
+/** `.d.ts` of `index.d.ts`: everything from the first dot of the name. */
+const fullExtension = (filename: string) => {
+  const name = basename(filename)
+  return name.slice(name.indexOf('.'))
+}
 
 const assetPath = process.env.POST_BUILD ? '..' : '../src/index.ts'
 
@@ -52,7 +58,7 @@ function normalizeJsxDtsSnapshot(content: string): string {
 }
 
 async function ensureDir(dir: string) {
-  if (!(await existsFile(dir))) {
+  if (!fs.existsSync(dir)) {
     await fsp.mkdir(dir, { recursive: true })
   }
 }
@@ -75,7 +81,7 @@ async function compareOrUpdateSnapshot(
   await ensureDir(dirname(outputFilePath))
 
   let currentOutputSnapshot
-  if (await existsFile(outputFilePath)) {
+  if (fs.existsSync(outputFilePath)) {
     currentOutputSnapshot = (
       await fsp.readFile(outputFilePath, { encoding: 'utf-8' })
     ).replace(/\r\n/g, '\n')
@@ -118,7 +124,7 @@ for (const unitName of unitTestDirs) {
     const distTypesFile = resolve(dir, 'dist/bundle.d.ts')
     const minifiedDistTypesFile = distTypesFile.replace('.d.ts', '.min.d.ts')
 
-    const pkgJson = (await existsFile(resolve(dir, 'package.json')))
+    const pkgJson = fs.existsSync(resolve(dir, 'package.json'))
       ? JSON.parse(
           await fsp.readFile(resolve(dir, `package.json`), {
             encoding: 'utf-8',

@@ -1,7 +1,7 @@
 import { execFileSync } from 'child_process'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { createJob, existsFile } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 const forbidTypeScript = path.resolve(
   __dirname,
@@ -9,14 +9,13 @@ const forbidTypeScript = path.resolve(
 )
 
 describe('integration - js-only', () => {
-  const { job, distDir } = createJob({
-    directory: __dirname,
-    options: { execArgv: ['--import', forbidTypeScript] },
+  const out = bunchee.once(__dirname, {
+    execArgv: ['--import', forbidTypeScript],
   })
 
-  it('builds without loading or running TypeScript', async () => {
-    expect(job.code).toBe(0)
-    expect(await existsFile(`${distDir}/index.js`)).toBe(true)
+  it('builds without loading or running TypeScript', () => {
+    expect(out).toSucceed()
+    expect(out).toHaveDistFiles(['index.js'])
   })
 
   it('the check fails when TypeScript is loaded', () => {

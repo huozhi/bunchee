@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createJob, getFileContents } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - raw-data', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should generate proper assets', async () => {
-    const contents = await getFileContents(distDir)
+    const contents = out.dist.contents()
     expect(contents['index.js']).toMatchInlineSnapshot(`
       "const data$2 = "thisismydata";
 

@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createJob,
-  getFileContents,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 // `src/x/util.ts` carries `'use cache'` and `src/y/util.ts` carries
 // `'use server'`. They share a file name, so the only thing keeping them apart
@@ -12,11 +8,11 @@ import {
 // modules then landed in one chunk with both directives stacked on top, which
 // is not a boundary either of them asked for.
 describe('integration - directive-layer-chunks', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should not merge two layers into one chunk', async () => {
-    const files = await getFileNamesFromDirectory(distDir)
-    const contents = await getFileContents(distDir)
+    const files = out.dist.files()
+    const contents = out.dist.contents()
 
     const chunks = files.filter(
       (file) => file.startsWith('util-') && file.endsWith('.js'),
@@ -44,7 +40,7 @@ describe('integration - directive-layer-chunks', () => {
   })
 
   it('should name boundary chunks <module>-<hash> with an alphanumeric hash', async () => {
-    const files = await getFileNamesFromDirectory(distDir)
+    const files = out.dist.files()
     const chunks = files.filter(
       (file) => file.startsWith('util-') && file.endsWith('.js'),
     )

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createJob, getFileNamesFromDirectory } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration shared-module-ts', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should contain correct type file path of shared chunks', async () => {
-    const jsFiles = await getFileNamesFromDirectory(distDir)
+    const jsFiles = out.dist.files()
     expect(jsFiles).toEqual([
       'another.cjs',
       'another.d.ts',
@@ -15,9 +15,11 @@ describe('integration shared-module-ts', () => {
       'index.js',
       'index.react-server.js',
       'lib/_app-context.cjs',
+      'lib/_app-context.d.cts',
       'lib/_app-context.d.ts',
       'lib/_app-context.js',
       'lib/_util.cjs',
+      'lib/_util.d.cts',
       'lib/_util.d.ts',
       'lib/_util.js',
     ])

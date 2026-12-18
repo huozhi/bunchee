@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createJob } from '../../../testing-utils'
+import { bunchee } from '../../../testing-utils'
 
 describe('integration invalid-exports-esm', () => {
-  const { job } = createJob({
-    directory: __dirname,
-    args: ['lint'],
-  })
+  const out = bunchee.once(__dirname, { args: ['lint'] })
 
   it('should warn on invalid exports as ESM', async () => {
-    const { stderr } = job
+    const { stderr } = out
     expect(stderr).not.toContain('Missing package name')
     expect(stderr).toContain(
       'Cannot export `require` field with .js or .mjs extension in ESM package, only .cjs extensions are allowed',

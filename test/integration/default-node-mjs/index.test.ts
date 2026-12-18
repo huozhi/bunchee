@@ -1,18 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { readFile } from 'fs/promises'
-import { createJob, existsFile } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration default-node-mjs', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
-  it('should work with .mjs extension', async () => {
-    const distFiles = [`${distDir}/index.node.mjs`]
-
-    for (const f of distFiles) {
-      expect(await existsFile(f)).toBe(true)
-    }
-
-    expect(await readFile(distFiles[0], 'utf-8')).toContain('export {')
-    expect(await readFile(distFiles[0], 'utf-8')).not.toContain('exports')
+  it('should work with .mjs extension', () => {
+    expect(out).toHaveDistContent({ 'index.node.mjs': 'export {' })
+    expect(out.dist.read('index.node.mjs')).not.toContain('exports')
   })
 })

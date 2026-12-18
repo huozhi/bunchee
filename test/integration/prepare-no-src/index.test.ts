@@ -1,31 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import fsp from 'fs/promises'
-import { join } from 'path'
-import {
-  assertContainFiles,
-  createJob,
-  stripANSIColor,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration prepare-no-src', () => {
-  const { dir, job } = createJob({
-    args: ['prepare'],
-    directory: __dirname,
-  })
+  const out = bunchee.once(__dirname, { args: ['prepare'] })
 
   it('should create src/index.ts and initialize package.json', async () => {
-    const { stdout } = job
-    await assertContainFiles(dir, [
-      'package.json',
-      'src/index.ts',
-      'tsconfig.json',
-    ])
+    expect(out).toSucceed()
+    expect(out.exists('src/index.ts')).toBe(true)
+    expect(out.exists('tsconfig.json')).toBe(true)
 
     // Verify src/index.ts was created
-    const indexContent = await fsp.readFile(
-      join(dir, './src/index.ts'),
-      'utf-8',
-    )
+    const indexContent = out.read('src/index.ts')
     expect(indexContent).toMatchInlineSnapshot(`
       "export function index() {
         return 'index'
@@ -33,9 +18,7 @@ describe('integration prepare-no-src', () => {
       "
     `)
 
-    const pkgJson = JSON.parse(
-      await fsp.readFile(join(dir, './package.json'), 'utf-8'),
-    )
+    const pkgJson = JSON.parse(out.read('package.json'))
 
     // Should have files field with dist
     expect(pkgJson.files).toEqual(['dist'])
@@ -65,10 +48,8 @@ describe('integration prepare-no-src', () => {
     expect(pkgJson.bin).toBeUndefined()
 
     // Should show discovered exports in stdout
-    expect(stripANSIColor(stdout)).toContain('Discovered exports entries:')
-    expect(stripANSIColor(stdout)).toContain('index.ts')
-    expect(stripANSIColor(stdout)).toContain(
-      'Configured `exports` in package.json',
-    )
+    expect(out.stdout).toContain('Discovered exports entries:')
+    expect(out.stdout).toContain('index.ts')
+    expect(out.stdout).toContain('Configured `exports` in package.json')
   })
 })

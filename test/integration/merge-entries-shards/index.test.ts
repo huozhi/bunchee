@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { fixture, getFileContents } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 // Four entries at different depths whose declarations reference each other. A
 // reference to another entry has to be relative to the importing chunk —
 // `../mid/index.js` from `top/`, but `../../mid/index.js` from `nest/deep/`.
-const fx = fixture(__dirname)
 
 async function build() {
-  const result = await fx.build()
+  const result = await bunchee.run(__dirname)
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
-  return await getFileContents(fx.distDir)
+  return result.dist.contents()
 }
 
 describe('integration - merge-entries-shards', () => {

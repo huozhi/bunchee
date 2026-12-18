@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { mkdtemp, mkdir, writeFile, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import path from 'path'
-import { runCli } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 let dir: string
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'bunchee-unbundle-errors-'))
@@ -25,7 +25,7 @@ test.each([
   [['--watch'], 'BUNCHEE_UNBUNDLE_WATCH_UNSUPPORTED'],
   [['-o', 'dist/output.js'], 'BUNCHEE_UNBUNDLE_SINGLE_OUTPUT'],
 ] as const)('rejects incompatible options %s with %s', async (args, error) => {
-  const result = await runCli({ directory: dir, args: ['--unbundle', ...args] })
+  const result = await bunchee.run(dir, { args: ['--unbundle', ...args] })
   expect(result.code).not.toBe(0)
   expect(result.stderr).toContain(error)
 })
@@ -36,7 +36,7 @@ test('rejects local modules outside the source root', async () => {
     path.join(dir, 'src/index.js'),
     "export { value } from '../outside.js'",
   )
-  const result = await runCli({ directory: dir, args: ['--unbundle'] })
+  const result = await bunchee.run(dir, { args: ['--unbundle'] })
   expect(result.code).not.toBe(0)
   expect(result.stderr).toContain('BUNCHEE_UNBUNDLE_OUTSIDE_ROOT')
   expect(result.stderr).toContain('outside.js')
@@ -56,7 +56,7 @@ test('rejects collisions between internal module paths and explicit exports path
     "export { value } from './clash.js'",
   )
   await writeFile(path.join(dir, 'src/clash.js'), 'export const value = 1')
-  const result = await runCli({ directory: dir, args: ['--unbundle'] })
+  const result = await bunchee.run(dir, { args: ['--unbundle'] })
   expect(result.code).not.toBe(0)
   expect(result.stderr).toContain('BUNCHEE_UNBUNDLE_OUTPUT_CONFLICT')
   expect(result.stderr).toContain('index.js')
@@ -72,7 +72,7 @@ test('requires declared exports instead of inferring an entry output from main',
       main: './dist/index.js',
     }),
   )
-  const result = await runCli({ directory: dir, args: ['--unbundle'] })
+  const result = await bunchee.run(dir, { args: ['--unbundle'] })
   expect(result.code).not.toBe(0)
   expect(result.stderr).toContain('BUNCHEE_UNBUNDLE_NO_EXPORTS')
   expect(result.stderr).toContain(

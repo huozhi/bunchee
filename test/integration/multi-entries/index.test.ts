@@ -1,27 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import {
-  assertFilesContent,
-  createJob,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration - multi-entries', () => {
-  const { dir, distDir, job } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
   it('should contain files', async () => {
-    const contentsRegex = {
-      './dist/index.js': /'index'/,
-      './dist/shared/index.mjs': /'shared'/,
-      './dist/shared/edge-light.mjs': /'shared.edge-light'/,
-      './dist/server/edge.mjs': /'server.edge-light'/,
-      './dist/server/react-server.mjs': /'server.react-server'/,
+    expect(out).toHaveDistContent({
+      'index.js': /'index'/,
+      'shared/index.mjs': /'shared'/,
+      'shared/edge-light.mjs': /'shared.edge-light'/,
+      'server/edge.mjs': /'server.edge-light'/,
+      'server/react-server.mjs': /'server.react-server'/,
       // types
-      './dist/server/index.d.ts': `export { Client } from '../client/index.js';\nexport { Shared } from '../shared/index.js';`,
-      './dist/client/index.d.ts': `export { Shared } from '../shared/index.js'`,
-    }
+      'server/index.d.ts': `export { Client } from '../client/index.js';\nexport { Shared } from '../shared/index.js';`,
+      'client/index.d.ts': `export { Shared } from '../shared/index.js'`,
+    })
 
-    await assertFilesContent(dir, contentsRegex)
-
-    const files = await getFileNamesFromDirectory(distDir)
+    const files = out.dist.files()
 
     expect(files).toMatchInlineSnapshot(`
       [

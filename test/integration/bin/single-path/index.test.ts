@@ -1,10 +1,5 @@
-import { describe, it } from 'vitest'
-import {
-  createJob,
-  assertContainFiles,
-  assertFilesContent,
-  isWindows,
-} from '../../../testing-utils'
+import { describe, expect, it } from 'vitest'
+import { bunchee, isWindows } from '../../../testing-utils'
 
 describe('integration bin/single-path', () => {
   // TODO: handle the transform error on windows
@@ -12,11 +7,11 @@ describe('integration bin/single-path', () => {
     it('skip test on windows', () => {})
     return
   }
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
   it('should work with bin as single path', async () => {
     const distFiles = ['bin.js']
-    await assertContainFiles(distDir, distFiles)
-    await assertFilesContent(distDir, {
+    expect(out).toHaveDistFiles(distFiles)
+    expect(out).toHaveDistContent({
       'bin.js': /console.log\('Hello, world!'\)/,
     })
   })

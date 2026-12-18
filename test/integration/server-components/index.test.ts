@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createJob, getFileNamesFromDirectory } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration server-components', () => {
-  const { distDir } = createJob({ directory: __dirname })
+  const out = bunchee.once(__dirname)
 
   it('should generate proper assets for each exports', async () => {
-    const jsFiles = await getFileNamesFromDirectory(distDir)
+    const jsFiles = out.dist.files()
 
     expect(jsFiles).toEqual([
       'index.cjs',

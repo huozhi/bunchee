@@ -1,25 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import {
-  fixture,
-  getFileContents,
-  getFileNamesFromDirectory,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 // `widget.ts` carries `'use client'` and is reached from both a server-layer
 // entry (`.`) and a client-layer one (`./ui`). One graph holding both entries
 // only gets to place that module once, so it has to land in its own chunk for
 // the boundary to survive — inlining it into `ui` would leave the server entry
 // importing client code directly.
-const fx = fixture(__dirname)
 
 async function build(env: NodeJS.ProcessEnv = {}) {
-  const result = await fx.build({ env })
+  const result = await bunchee.run(__dirname, { env })
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
   return {
     stdout: result.stdout,
-    files: await getFileNamesFromDirectory(fx.distDir),
-    contents: await getFileContents(fx.distDir),
+    files: result.dist.files(),
+    contents: result.dist.contents(),
   }
 }
 
