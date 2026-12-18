@@ -542,10 +542,6 @@ bunchee lint`}</CodeBlock>
               To build one file:
             </p>
             <CodeBlock>{`bunchee ./src/foo.ts -f esm -o ./dist/foo.js`}</CodeBlock>
-            <p>
-              If <code>src/index</code> exists, it is currently built instead of
-              the file you pass. Use an export in that case.
-            </p>
             <Table
               head={['Option', 'Description']}
               rows={[
@@ -641,10 +637,6 @@ await bundle('./src/foo.ts', {
   file: './dist/foo.js',
   format: 'esm',
 })`}</CodeBlock>
-            <p>
-              The <code>src/index</code> limit of the <a href="#cli">CLI</a>{' '}
-              applies here too.
-            </p>
             <Table
               head={['Option', 'Type']}
               rows={[

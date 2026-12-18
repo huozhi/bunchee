@@ -1,0 +1,11 @@
+{
+  "name": "cli-entry-output",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./lite": "./dist/lite.js"
+  }
+}

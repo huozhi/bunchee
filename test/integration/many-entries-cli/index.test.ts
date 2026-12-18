@@ -12,7 +12,7 @@ async function build() {
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
   return {
-    files: result.dist.files(),
+    result,
     // The size table is colorized whenever picocolors thinks the terminal
     // supports it, which includes any environment setting CI.
     stdout: result.stdout,
@@ -21,10 +21,14 @@ async function build() {
 
 describe('integration - many-entries-cli', () => {
   it('should build the entry file passed on the command line', async () => {
-    const { files, stdout } = await build()
+    const { result, stdout } = await build()
 
-    expect(files).toContain('index.d.ts')
+    // JS and declarations each go to their own output.
+    expect(result).toHaveDistContent({
+      'index.js': /^export \{/m,
+      'index.d.ts': /^declare /m,
+    })
     // The `.` export is reported, not dropped on the floor.
-    expect(stdout).toMatch(/^\.\s+dist\/index\.d\.ts/m)
+    expect(stdout).toMatch(/^\.\s+dist\/index\.js/m)
   }, 120_000)
 })
