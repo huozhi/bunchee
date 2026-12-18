@@ -103,8 +103,11 @@ export async function removeDirectory(tempDirPath: string) {
 }
 
 // bundle.min.js => .min.js
-export const fullExtension = (filename: string) =>
-  filename.slice(filename.indexOf('.'))
+/** Everything after the first dot of the file name: `.d.ts`, `.min.js`. */
+export const fullExtension = (filename: string) => {
+  const name = path.basename(filename)
+  return name.slice(name.indexOf('.'))
+}
 
 export function getChunkFileNamesFromLog(log: string) {
   return log.split('\n').map((line: string) => {

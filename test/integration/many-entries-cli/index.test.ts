@@ -1,28 +1,21 @@
-import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
+  fixture,
   getFileNamesFromDirectory,
-  removeDirectory,
   stripANSIColor,
 } from '../../testing-utils'
-import { executeBunchee } from '../../testing-utils/shared'
 
 // Nine entries, and the `.` export has no src/index.ts behind it — it exists
 // only because an entry file is passed on the command line. The CLI entry goes
 // through the same merged graphs as everything else.
-const dir = __dirname
-const distDir = path.join(dir, 'dist')
+const fx = fixture(__dirname)
 
 async function build() {
-  await removeDirectory(distDir)
-  const result = await executeBunchee(
-    ['./src/custom-entry.ts', '--cwd', dir],
-    {},
-  )
+  const result = await fx.build({ args: ['./src/custom-entry.ts'] })
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
   return {
-    files: await getFileNamesFromDirectory(distDir),
+    files: await getFileNamesFromDirectory(fx.distDir),
     // The size table is colorized whenever picocolors thinks the terminal
     // supports it, which includes any environment setting CI.
     stdout: stripANSIColor(result.stdout),

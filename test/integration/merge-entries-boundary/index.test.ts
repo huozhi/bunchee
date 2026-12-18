@@ -1,29 +1,25 @@
-import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
+  fixture,
   getFileContents,
   getFileNamesFromDirectory,
-  removeDirectory,
 } from '../../testing-utils'
-import { executeBunchee } from '../../testing-utils/shared'
 
 // `widget.ts` carries `'use client'` and is reached from both a server-layer
 // entry (`.`) and a client-layer one (`./ui`). One graph holding both entries
 // only gets to place that module once, so it has to land in its own chunk for
 // the boundary to survive — inlining it into `ui` would leave the server entry
 // importing client code directly.
-const dir = __dirname
-const distDir = path.join(dir, 'dist')
+const fx = fixture(__dirname)
 
 async function build(env: NodeJS.ProcessEnv = {}) {
-  await removeDirectory(distDir)
-  const result = await executeBunchee(['--cwd', dir], { env })
+  const result = await fx.build({ env })
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
   return {
     stdout: result.stdout,
-    files: await getFileNamesFromDirectory(distDir),
-    contents: await getFileContents(distDir),
+    files: await getFileNamesFromDirectory(fx.distDir),
+    contents: await getFileContents(fx.distDir),
   }
 }
 

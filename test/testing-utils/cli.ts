@@ -1,26 +1,16 @@
-import {
-  createAsyncTest,
-  executeBunchee,
-  type ExcuteBuncheeResult,
-  type ExecuteOptions,
-} from './shared'
+import type { ExecuteOptions } from './execute'
+import { createAsyncTest } from './shared'
 
+/** Builds a checked-in fixture inside a test. */
 export async function runCli({
   args,
   options,
-  abortTimeout,
-  directory,
+  ...rest
 }: {
   args?: string[]
   options?: ExecuteOptions
   abortTimeout?: number
   directory: string
 }) {
-  return await createAsyncTest<ExcuteBuncheeResult>({
-    directory,
-    args: args ?? [],
-    options: options ?? {},
-    abortTimeout,
-    run: executeBunchee,
-  })
+  return createAsyncTest({ args: args ?? [], options: options ?? {}, ...rest })
 }

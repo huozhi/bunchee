@@ -1,24 +1,22 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import fsp from 'fs/promises'
 import { join } from 'path'
 import {
   assertContainFiles,
   assertFilesContent,
   createJob,
+  type Fixture,
 } from '../../testing-utils'
 import { existsSync } from 'fs'
 
-describe('integration - no-clean flag', () => {
-  const distDir = join(__dirname, 'dist')
-  beforeAll(async () => {
-    await fsp.rm(distDir, { recursive: true, force: true })
-    await fsp.mkdir(distDir)
-    await fsp.writeFile(join(distDir, 'no-clean.json'), '{}')
-  })
+/** A file in dist from an earlier build. */
+const seedDist = (fx: Fixture) => fx.write('dist/no-clean.json', '{}')
 
-  createJob({
+describe('integration - no-clean flag', () => {
+  const { distDir } = createJob({
     directory: __dirname,
     args: ['--no-clean'],
+    beforeBuild: seedDist,
   })
 
   it('should not clean dist with --no-clean flag', async () => {
@@ -35,16 +33,9 @@ describe('integration - no-clean flag', () => {
 })
 
 describe('integration - no-clean default', () => {
-  const distDir = join(__dirname, 'dist')
-
-  beforeAll(async () => {
-    await fsp.rm(distDir, { recursive: true, force: true })
-    await fsp.mkdir(distDir)
-    await fsp.writeFile(join(distDir, 'no-clean.json'), '{}')
-  })
-
-  createJob({
+  const { distDir } = createJob({
     directory: __dirname,
+    beforeBuild: seedDist,
   })
 
   it('should clean dist by default', async () => {

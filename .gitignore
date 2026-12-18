@@ -5,9 +5,8 @@ dist
 .yalc
 yalc.lock
 test/**/*.js.map
+test/.tmp
 .DS_Store
-test/**/tsconfig.json
-test/**/*.d.*
 !test/**/node_modules
 .next
 .vscode

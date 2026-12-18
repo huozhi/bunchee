@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import fsp from 'fs/promises'
 import { join } from 'path'
 import {
@@ -8,16 +8,10 @@ import {
 } from '../../testing-utils'
 
 describe('integration prepare-js-cjs', () => {
-  beforeAll(async () => {
-    await fsp.writeFile(
-      join(__dirname, './package.json'),
-      '{ "type": "commonjs" }',
-    )
-  })
-
   const { dir, job } = createJob({
     directory: __dirname,
     args: ['prepare', '--cjs'],
+    beforeBuild: (fx) => fx.write('package.json', { type: 'commonjs' }),
   })
 
   it('should contain correct files', async () => {
