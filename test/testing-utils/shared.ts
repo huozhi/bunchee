@@ -1,4 +1,4 @@
-import { beforeAll } from 'vitest'
+import { beforeAll, beforeEach, onTestFailed } from 'vitest'
 import { fork } from 'child_process'
 import { CreateTestResultExtra } from './helpers'
 import path from 'path'
@@ -12,12 +12,12 @@ export async function createAsyncTest<T>({
   run,
 }: {
   args: string[]
-  options: { env?: NodeJS.ProcessEnv }
+  options: ExecuteOptions
   directory: string
   abortTimeout?: number
   run: (
     args: string[],
-    options: { env?: NodeJS.ProcessEnv },
+    options: ExecuteOptions,
     processOptions?: { abortTimeout?: number },
   ) => Promise<T>
 }) {
@@ -34,6 +34,7 @@ export async function createAsyncTest<T>({
   }
 
   const result = await run(args, options, { abortTimeout })
+  reportOutputOnFailure(() => result)
   return {
     ...result,
     dir: directory,
@@ -51,13 +52,13 @@ export function createSyncTest<T>({
   run,
 }: {
   args: string[]
-  options: { env?: NodeJS.ProcessEnv }
+  options: ExecuteOptions
   directory: string
   abortTimeout?: number
   hookTimeout?: number
   run: (
     args: string[],
-    options: { env?: NodeJS.ProcessEnv },
+    options: ExecuteOptions,
     processOptions?: { abortTimeout?: number },
   ) => Promise<T>
 }): Omit<CreateTestResultExtra, 'distFile'> & { job: T } {
@@ -82,6 +83,16 @@ export function createSyncTest<T>({
     // execute the job
     result = await run(args, options, { abortTimeout })
   }, hookTimeout)
+  // The build runs once for the whole file; its output is shown with the
+  // first test that fails.
+  let reported = false
+  beforeEach((context) => {
+    context.onTestFailed(() => {
+      if (reported) return
+      reported = true
+      printOutput(result)
+    })
+  })
 
   return {
     get job() {
@@ -90,6 +101,32 @@ export function createSyncTest<T>({
     distDir,
     dir: directory,
   }
+}
+
+/**
+ * The child's output is printed only when it helps: with the test that fails,
+ * or always with TEST_VERBOSE. Tests that expect a build to fail would
+ * otherwise fill the log with errors that are not failures.
+ */
+function printOutput(result: unknown) {
+  const { stdout, stderr } = (result ?? {}) as Partial<ExcuteBuncheeResult>
+  if (stdout) process.stdout.write(stdout)
+  if (stderr) process.stderr.write(stderr)
+}
+
+function reportOutputOnFailure(result: () => unknown) {
+  try {
+    onTestFailed(() => printOutput(result()))
+  } catch {
+    // Not inside a running test: nothing to attach to.
+  }
+}
+
+export type ExecuteOptions = {
+  /** Variables for the bunchee process, over those of the test runner. */
+  env?: NodeJS.ProcessEnv
+  /** Node.js options for the bunchee process, such as `--import` hooks. */
+  execArgv?: string[]
 }
 
 export type ExcuteBuncheeResult = {
@@ -101,7 +138,7 @@ export type ExcuteBuncheeResult = {
 
 export async function executeBunchee(
   args: string[],
-  options: { env?: NodeJS.ProcessEnv },
+  options: ExecuteOptions,
   processOptions?: { abortTimeout?: number },
 ): Promise<ExcuteBuncheeResult> {
   debug.log(`Command: bunchee ${args.join(' ')}`)
@@ -110,10 +147,14 @@ export async function executeBunchee(
     ? '../../dist/bin/cli.js'
     : '../../src/bin/index.ts'
 
+  // The test's own variables win over the runner's environment. NODE_ENV is
+  // left out unless a test sets it: vitest sets it to `test`, and bunchee
+  // inlines it, so output would otherwise depend on the runner.
+  const { NODE_ENV: _runnerNodeEnv, ...inherited } = process.env
   const ps = fork(path.resolve(__dirname, assetPath), args, {
-    execArgv: ['--import', 'tsx'],
+    execArgv: ['--import', 'tsx', ...(options.execArgv ?? [])],
     stdio: 'pipe',
-    env: { ...options.env, ...process.env },
+    env: { ...inherited, ...options.env },
   })
   let stderr = ''
   let stdout = ''
@@ -131,8 +172,7 @@ export async function executeBunchee(
   >((resolve) => {
     ps.on('close', (code, signal) => resolve([code, signal]))
   })
-  if (stdout) process.stdout.write(stdout)
-  if (stderr) process.stderr.write(stderr)
+  if (process.env.TEST_VERBOSE) printOutput({ stdout, stderr })
 
   return { code, stdout, stderr, signal }
 }

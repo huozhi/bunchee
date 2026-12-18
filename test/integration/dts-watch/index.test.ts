@@ -10,11 +10,25 @@ const declaration = path.join(dir, 'dist/index.d.ts')
 
 let output = ''
 
-async function waitForDeclaration(check: (content: string) => boolean) {
+/**
+ * Waits until the declaration passes `check`. `retry`, when given, runs every
+ * two seconds until then: the watcher starts watching a file only after the
+ * build that read it, and a non-TTY run prints nothing when that is, so an
+ * edit made too early is made again rather than missed.
+ */
+async function waitForDeclaration(
+  check: (content: string) => boolean,
+  retry?: () => Promise<void>,
+) {
   const deadline = Date.now() + 30_000
+  let nextRetry = Date.now() + 2_000
   while (Date.now() < deadline) {
     const content = await readFile(declaration, 'utf-8').catch(() => '')
     if (check(content)) return content
+    if (retry && Date.now() >= nextRetry) {
+      await retry()
+      nextRetry = Date.now() + 2_000
+    }
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
   const content = await readFile(declaration, 'utf-8').catch(() => '')
@@ -43,12 +57,15 @@ it('rebuilds declarations when a source changes in watch mode', async () => {
     )
     expect(before).not.toContain('version')
 
-    await writeFile(
-      shared,
-      `export const shared = { name: 'shared', version: 1 }\n`,
-    )
-    const after = await waitForDeclaration((content) =>
-      content.includes('version: number'),
+    const edit = () =>
+      writeFile(
+        shared,
+        `export const shared = { name: 'shared', version: 1 }\n`,
+      )
+    await edit()
+    const after = await waitForDeclaration(
+      (content) => content.includes('version: number'),
+      edit,
     )
     expect(after).toContain('name: string')
   } finally {

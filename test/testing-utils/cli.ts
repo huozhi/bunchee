@@ -2,6 +2,7 @@ import {
   createAsyncTest,
   executeBunchee,
   type ExcuteBuncheeResult,
+  type ExecuteOptions,
 } from './shared'
 
 export async function runCli({
@@ -11,7 +12,7 @@ export async function runCli({
   directory,
 }: {
   args?: string[]
-  options?: { env?: NodeJS.ProcessEnv }
+  options?: ExecuteOptions
   abortTimeout?: number
   directory: string
 }) {
