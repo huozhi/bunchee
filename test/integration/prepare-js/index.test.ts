@@ -1,25 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import fsp from 'fs/promises'
-import { join } from 'path'
-import {
-  assertContainFiles,
-  createJob,
-  stripANSIColor,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration prepare-js', () => {
-  const { dir, job } = createJob({
-    directory: __dirname,
+  const out = bunchee.once(__dirname, {
     args: ['prepare'],
-    beforeBuild: (fx) => fx.write('package.json', { type: 'commonjs' }),
+    files: { 'package.json': { type: 'commonjs' } },
   })
 
   it('should set type to module and use correct extensions', async () => {
-    const { stdout } = job
-    await assertContainFiles(dir, ['package.json'])
-    const pkgJson = JSON.parse(
-      await fsp.readFile(join(dir, './package.json'), 'utf-8'),
-    )
+    expect(out).toSucceed()
+    const pkgJson = JSON.parse(out.read('package.json'))
     // Verify type is set to module
     expect(pkgJson.type).toBe('module')
     // With type: module, ESM uses .js, CJS uses .cjs
@@ -39,7 +29,7 @@ describe('integration prepare-js', () => {
       prepublishOnly: 'npm run build',
     })
 
-    expect(stripANSIColor(stdout)).toMatchInlineSnapshot(`
+    expect(out.stdout).toMatchInlineSnapshot(`
       "Discovered binaries entries:
         ./$binary: bin.js
       Discovered exports entries:

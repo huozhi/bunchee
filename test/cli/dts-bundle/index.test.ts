@@ -1,41 +1,39 @@
 import { describe, expect, it } from 'vitest'
-import { fixture } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
-/** The fixture, with a package.json that lists `@swc/types` as `field`. */
-function withSwcTypesIn(field: 'dependencies' | 'devDependencies') {
-  const fx = fixture(__dirname)
-  fx.write('package.json', {
+/** A package.json that lists `@swc/types` in `field`. */
+const packageJson = (field: 'dependencies' | 'devDependencies') => ({
+  'package.json': {
     name: 'prepare-ts-with-pkg-json',
     [field]: { '@swc/types': '*' },
-  })
-  return fx
-}
+  },
+})
 
 describe('cli', () => {
   it(`cli dts-bundle option should work properly`, async () => {
-    const fx = withSwcTypesIn('devDependencies')
-    const { code } = await fx.build({
+    const out = await bunchee.run(__dirname, {
       args: ['./base.ts', '-o', 'dist/base.js', '--dts-bundle'],
+      files: packageJson('devDependencies'),
     })
-    expect(fx.read('dist/base.d.ts')).toContain('type ParserConfig =')
-    expect(code).toBe(0)
+    expect(out).toSucceed()
+    expect(out).toHaveDistContent({ 'base.d.ts': 'type ParserConfig =' })
   })
 
   it(`cli dts-bundle option should not bundle dts without dts-bundle`, async () => {
-    const fx = withSwcTypesIn('devDependencies')
-    const { code } = await fx.build({
+    const out = await bunchee.run(__dirname, {
       args: ['./base.ts', '-o', 'dist/base.js'],
+      files: packageJson('devDependencies'),
     })
-    expect(fx.read('dist/base.d.ts')).toContain("from '@swc/types';")
-    expect(code).toBe(0)
+    expect(out).toSucceed()
+    expect(out).toHaveDistContent({ 'base.d.ts': "from '@swc/types';" })
   })
 
   it(`cli dts-bundle option should not bundle dts from dependencies`, async () => {
-    const fx = withSwcTypesIn('dependencies')
-    const { code } = await fx.build({
+    const out = await bunchee.run(__dirname, {
       args: ['./base.ts', '-o', 'dist/base.js'],
+      files: packageJson('dependencies'),
     })
-    expect(fx.read('dist/base.d.ts')).toContain("from '@swc/types';")
-    expect(code).toBe(0)
+    expect(out).toSucceed()
+    expect(out).toHaveDistContent({ 'base.d.ts': "from '@swc/types';" })
   })
 })

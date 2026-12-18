@@ -1,21 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import fsp from 'fs/promises'
-import { join } from 'path'
-import { assertContainFiles, createJob } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration prepare-ts-with-pkg-json', () => {
   describe('with no exports', () => {
-    const { dir } = createJob({
-      directory: __dirname,
+    const out = bunchee.once(__dirname, {
       args: ['prepare', '--cjs'],
-      beforeBuild: (fx) =>
-        fx.write('package.json', { name: 'prepare-ts-with-pkg-json' }),
+      files: { 'package.json': { name: 'prepare-ts-with-pkg-json' } },
     })
     it('should contain output files', async () => {
-      assertContainFiles(dir, ['package.json'])
-      const pkgJson = JSON.parse(
-        await fsp.readFile(join(dir, './package.json'), 'utf-8'),
-      )
+      expect(out).toSucceed()
+      const pkgJson = JSON.parse(out.read('package.json'))
       expect(pkgJson.files).toContain('dist')
       expect(pkgJson.type).toBeUndefined()
       expect(pkgJson.main).toBe('./dist/cjs/index.js')
@@ -24,24 +18,22 @@ describe('integration prepare-ts-with-pkg-json', () => {
   })
 
   describe('with existing exports', () => {
-    const { dir } = createJob({
-      directory: __dirname,
+    const out = bunchee.once(__dirname, {
       args: ['prepare', '--cjs'],
-      beforeBuild: (fx) =>
-        fx.write('package.json', {
+      files: {
+        'package.json': {
           name: 'prepare-ts-with-pkg-json',
           exports: {
             '.': {
               default: './dist/index.js',
             },
           },
-        }),
+        },
+      },
     })
     it('should not override existing exports field', async () => {
-      assertContainFiles(dir, ['package.json'])
-      const pkgJson = JSON.parse(
-        await fsp.readFile(join(dir, './package.json'), 'utf-8'),
-      )
+      expect(out).toSucceed()
+      const pkgJson = JSON.parse(out.read('package.json'))
       expect(pkgJson.files).toContain('dist')
       expect(pkgJson.type).toBeUndefined()
       expect(pkgJson.main).toBe('./dist/cjs/index.js')

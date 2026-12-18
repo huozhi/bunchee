@@ -1,25 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import fsp from 'fs/promises'
-import { join } from 'path'
-import {
-  assertContainFiles,
-  createJob,
-  stripANSIColor,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration prepare-ts', () => {
-  const { dir, job } = createJob({
-    directory: __dirname,
+  const out = bunchee.once(__dirname, {
     args: ['prepare'],
-    beforeBuild: (fx) => fx.write('package.json', { type: 'commonjs' }),
+    files: { 'package.json': { type: 'commonjs' } },
   })
 
   it('should set type to module and use correct exports pattern with types', async () => {
-    const { stdout } = job
-    await assertContainFiles(dir, ['package.json', 'tsconfig.json'])
-    const pkgJson = JSON.parse(
-      await fsp.readFile(join(dir, './package.json'), 'utf-8'),
-    )
+    expect(out).toSucceed()
+    expect(out.exists('tsconfig.json')).toBe(true)
+    const pkgJson = JSON.parse(out.read('package.json'))
     // Verify type is set to module (ESM-first default)
     expect(pkgJson.type).toBe('module')
     // With type: module and TypeScript, ESM uses .js, types use .d.ts
@@ -45,7 +36,7 @@ describe('integration prepare-ts', () => {
       prepublishOnly: 'npm run build',
     })
 
-    expect(stripANSIColor(stdout)).toMatchInlineSnapshot(`
+    expect(out.stdout).toMatchInlineSnapshot(`
       "Detected using TypeScript but tsconfig.json is missing, created a tsconfig.json for you.
       Discovered binaries entries:
         ./$binary: bin.ts

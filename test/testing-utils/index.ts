@@ -8,6 +8,8 @@ export * from './helpers'
 export { runCli } from './cli'
 export { createJob } from './integration'
 export { fixture, type Fixture } from './fixture'
+export { bunchee, type BuildOutput } from './bunchee'
+import './matchers'
 
 export async function getFileNamesFromDirectory(directory: string) {
   const files = await glob(
