@@ -49,12 +49,13 @@ export async function executeBunchee(
 
   // The test's own variables win over the runner's environment. NODE_ENV is
   // left out unless a test sets it: vitest sets it to `test`, and bunchee
-  // inlines it, so output would otherwise depend on the runner.
+  // inlines it, so output would otherwise depend on the runner. NO_COLOR keeps
+  // the output plain, as a CI environment otherwise turns colors on.
   const { NODE_ENV: _runnerNodeEnv, ...inherited } = process.env
   const ps = fork(path.resolve(__dirname, assetPath), args, {
     execArgv: ['--import', 'tsx', ...(options.execArgv ?? [])],
     stdio: 'pipe',
-    env: { ...inherited, ...options.env },
+    env: { ...inherited, NO_COLOR: '1', ...options.env },
   })
   let stderr = ''
   let stdout = ''

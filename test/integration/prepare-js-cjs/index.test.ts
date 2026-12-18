@@ -1,25 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import fsp from 'fs/promises'
-import { join } from 'path'
-import {
-  assertContainFiles,
-  createJob,
-  stripANSIColor,
-} from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 describe('integration prepare-js-cjs', () => {
-  const { dir, job } = createJob({
-    directory: __dirname,
+  const out = bunchee.once(__dirname, {
     args: ['prepare', '--cjs'],
-    beforeBuild: (fx) => fx.write('package.json', { type: 'commonjs' }),
+    files: { 'package.json': { type: 'commonjs' } },
   })
 
   it('should contain correct files', async () => {
-    const { stdout } = job
-    await assertContainFiles(dir, ['package.json'])
-    const pkgJson = JSON.parse(
-      await fsp.readFile(join(dir, './package.json'), 'utf-8'),
-    )
+    expect(out).toSucceed()
+    const pkgJson = JSON.parse(out.read('package.json'))
     expect(pkgJson.main).toBe('./dist/index.js')
     expect(pkgJson.module).toBeUndefined()
     expect(pkgJson.types).toBeFalsy()
@@ -45,7 +35,7 @@ describe('integration prepare-js-cjs', () => {
       ✓ Configured `exports` in package.json
     */
 
-    expect(stripANSIColor(stdout)).toMatchInlineSnapshot(`
+    expect(out.stdout).toMatchInlineSnapshot(`
       "Discovered binaries entries:
         ./$binary: bin.js
       Discovered exports entries:

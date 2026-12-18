@@ -1,45 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import fsp from 'fs/promises'
-import { join } from 'path'
-import {
-  assertContainFiles,
-  assertFilesContent,
-  createJob,
-  type Fixture,
-} from '../../testing-utils'
-import { existsSync } from 'fs'
+import { bunchee } from '../../testing-utils'
 
 /** A file in dist from an earlier build. */
-const seedDist = (fx: Fixture) => fx.write('dist/no-clean.json', '{}')
+const files = { 'dist/no-clean.json': '{}' }
 
 describe('integration - no-clean flag', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-    args: ['--no-clean'],
-    beforeBuild: seedDist,
-  })
+  const out = bunchee.once(__dirname, { args: ['--no-clean'], files })
 
-  it('should not clean dist with --no-clean flag', async () => {
-    const distFiles = ['index.js', 'index.d.ts']
-    await assertContainFiles(distDir, distFiles)
-    await assertFilesContent(distDir, {
+  it('should not clean dist with --no-clean flag', () => {
+    expect(out).toSucceed()
+    expect(out).toHaveDistFiles(['index.js', 'index.d.ts', 'no-clean.json'])
+    expect(out).toHaveDistContent({
       // TypeScript 7 declares the arrow function as a function.
       'index.d.ts':
         /declare (const _default: \(\) => string|function _default\(\): string);/,
     })
-
-    await assertContainFiles(distDir, distFiles.concat(['no-clean.json']))
   })
 })
 
 describe('integration - no-clean default', () => {
-  const { distDir } = createJob({
-    directory: __dirname,
-    beforeBuild: seedDist,
-  })
+  const out = bunchee.once(__dirname, { files })
 
-  it('should clean dist by default', async () => {
-    expect(existsSync(join(distDir, 'no-clean.json'))).toBe(false)
-    expect(existsSync(join(distDir, 'index.js'))).toBe(true)
+  it('should clean dist by default', () => {
+    expect(out).toSucceed()
+    expect(out.dist.exists('no-clean.json')).toBe(false)
+    expect(out).toHaveDistFiles(['index.js'])
   })
 })

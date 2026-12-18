@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fixture } from '../../testing-utils'
+import { bunchee } from '../../testing-utils'
 
 const files = {
   'package.json': {
@@ -46,18 +46,18 @@ export const value: number = 1
 
 describe('integration - dts-import-attributes', () => {
   it('keeps imports of files typed by ambient modules, with their attributes', async () => {
-    const fx = fixture(files)
-    expect((await fx.build()).code).toBe(0)
-    const declarations = fx.read('dist/index.d.ts')
-    expect(declarations).toContain(
-      `import sheet from './styles.css' with { type: "css" };`,
-    )
-    expect(declarations).toContain(
-      `export { default as Sheet } from './styles.css' with { type: "css" };`,
-    )
-    expect(declarations).toContain(
-      `export { default as Icon } from './icon.svg';`,
-    )
-    expect(declarations).not.toContain('assert')
+    const out = await bunchee.run(files)
+    expect(out).toSucceed()
+    expect(out).toHaveDistContent({
+      'index.d.ts': (declarations) =>
+        declarations.includes(
+          `import sheet from './styles.css' with { type: "css" };`,
+        ) &&
+        declarations.includes(
+          `export { default as Sheet } from './styles.css' with { type: "css" };`,
+        ) &&
+        declarations.includes(`export { default as Icon } from './icon.svg';`),
+    })
+    expect(out.dist.read('index.d.ts')).not.toContain('assert')
   })
 })

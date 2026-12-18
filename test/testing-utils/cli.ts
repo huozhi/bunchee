@@ -1,7 +1,7 @@
 import type { ExecuteOptions } from './execute'
 import { createAsyncTest } from './shared'
 
-/** Builds a checked-in fixture inside a test. */
+/** Prefer `bunchee.run(directory, { args })`. */
 export async function runCli({
   args,
   options,
