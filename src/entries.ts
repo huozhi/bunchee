@@ -47,17 +47,13 @@ export async function collectEntriesFromParsedExports(
   // A CLI entry file only becomes `./index` when package.json actually declares an
   // output for it. Without `-o` and without a `.` export there's no output path to
   // build to, so fall through to the export-derived entries below.
-  const defaultExport = parsedExportsInfo.get('./index')?.[0]
-  if (sourceFile && defaultExport) {
-    const target: OutputTarget = {
-      path: defaultExport.path,
-      conditions: ['default'],
-    }
-    entries['./index'] = {
-      source: sourceFile,
-      name: '.',
-      targets: [target],
-    }
+  const mainTargets = parsedExportsInfo.get('./index')
+  const cliEntry =
+    sourceFile && mainTargets?.length
+      ? { source: sourceFile, name: '.', targets: [...mainTargets] }
+      : undefined
+  if (cliEntry) {
+    entries['./index'] = cliEntry
   }
 
   // Find source files
@@ -96,6 +92,8 @@ export async function collectEntriesFromParsedExports(
   // Find exports from parsed exports info
   // entryExportPath can be: './index', './index.development', './shared.edge-light', etc.
   for (const [entryExportPath, sourceFilesMap] of exportsEntries) {
+    // The CLI entry stands in for `src/index` and already has its targets.
+    if (cliEntry && entryExportPath === './index') continue
     const normalizedExportPath = stripSpecialCondition(entryExportPath)
 
     const entryExportPathType = getExportTypeFromExportPath(entryExportPath)
@@ -151,6 +149,17 @@ export async function collectEntriesFromParsedExports(
         entries[entryExportPath].targets.push(target)
       }
     }
+  }
+
+  // A condition of the main export with a source file of its own, such as
+  // `src/index.react-server.ts`, is built from that file, not the CLI entry.
+  if (cliEntry) {
+    const claimed = new Set(
+      Object.entries(entries)
+        .filter(([, entry]) => entry !== cliEntry && entry.name === './index')
+        .flatMap(([, entry]) => entry.targets),
+    )
+    cliEntry.targets = cliEntry.targets.filter((target) => !claimed.has(target))
   }
 
   // Handling binaries

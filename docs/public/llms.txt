@@ -74,8 +74,6 @@ Bundle a JavaScript or TypeScript entry file:
 bunchee src/index.js --output dist/bundle.js
 ```
 
-If the package also has a `src/index` file, bunchee currently builds that file instead of the one you pass. Add an export for the file in that case. This also applies to the API.
-
 ### API
 Use bunchee programmatically in your Node.js scripts:
 ```javascript

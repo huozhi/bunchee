@@ -2,6 +2,7 @@ import type {
   BrowserslistConfig,
   BundleConfig,
   BundleJobOptions,
+  Entries,
 } from './types'
 import fsp from 'fs/promises'
 import fs from 'fs'
@@ -78,8 +79,9 @@ async function bundle(
   })
   const isMultiEntries = hasMultiEntryExport(parsedExportsInfo)
   const hasBin = Boolean(pkg.bin)
-  // Original input file path, client path might change later
-  const inputFile = cliEntryPath
+  // Original input file path, client path might change later. Absolute, as
+  // module ids are: the Node.js API can be given a relative path.
+  const inputFile = cliEntryPath && resolve(cliEntryPath)
   const isFromCli = Boolean(cliEntryPath)
 
   const tsconfigStarted = startProfile()
@@ -120,6 +122,8 @@ async function bundle(
         typesEntryPath = getExportFileTypePath(mainExportPath)
       }
 
+      // `-o` names the only output, so nothing else in package.json is built.
+      parsedExportsInfo.clear()
       parsedExportsInfo.set('./index', [
         { path: mainExportPath, conditions: ['default'] },
         ...(typesEntryPath
@@ -154,15 +158,23 @@ async function bundle(
   }
 
   const entriesStarted = startProfile()
-  const entries = mode.selectEntries(
-    await collectEntriesFromParsedExports(
-      cwd,
-      parsedExportsInfo,
-      pkg,
-      inputFile,
-    ),
-    parsedExportsInfo,
-  )
+  const collectedEntries: Entries = mainExportPath
+    ? // Private shared modules are not entries here either: they would be
+      // written to the same file. They are bundled into it instead.
+      {
+        './index': {
+          source: inputFile,
+          name: '.',
+          targets: parsedExportsInfo.get('./index')!,
+        },
+      }
+    : await collectEntriesFromParsedExports(
+        cwd,
+        parsedExportsInfo,
+        pkg,
+        inputFile,
+      )
+  const entries = mode.selectEntries(collectedEntries, parsedExportsInfo)
   endProfile('bundle.entries', entriesStarted, {
     entries: Object.keys(entries).length,
   })
