@@ -1,36 +1,23 @@
-import {
-  createSyncTest,
-  executeBunchee,
-  type ExcuteBuncheeResult,
-  type ExecuteOptions,
-} from './shared'
+import type { ExecuteOptions } from './execute'
+import type { Fixture } from './fixture'
+import { createSyncTest } from './shared'
 
-type IntegrationTestOptions = {
+/**
+ * Builds a checked-in fixture once, before the tests of the file or block:
+ * `const { job, distDir } = createJob({ directory: __dirname })`.
+ */
+export function createJob({
+  args,
+  options,
+  ...rest
+}: {
   args?: string[]
   options?: ExecuteOptions
   abortTimeout?: number
   hookTimeout?: number
   directory: string
-  /** Runs on the fixture's copy before the build, such as to seed `dist`. */
-  beforeBuild?: (dir: string) => unknown
-}
-
-/** Sync testing helper */
-export function createJob({
-  args,
-  options,
-  abortTimeout,
-  hookTimeout,
-  directory,
-  beforeBuild,
-}: IntegrationTestOptions) {
-  return createSyncTest<ExcuteBuncheeResult>({
-    args: args ?? [],
-    options: options ?? {},
-    abortTimeout,
-    hookTimeout,
-    directory,
-    beforeBuild,
-    run: executeBunchee,
-  })
+  /** Changes the fixture before the build, such as `fx.write(...)`. */
+  beforeBuild?: (fx: Fixture) => unknown
+}) {
+  return createSyncTest({ args: args ?? [], options: options ?? {}, ...rest })
 }

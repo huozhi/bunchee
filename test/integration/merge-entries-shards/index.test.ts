@@ -1,22 +1,16 @@
-import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { getFileContents, removeDirectory } from '../../testing-utils'
-import { executeBunchee } from '../../testing-utils/shared'
-import { copyFixture } from '../../testing-utils/fixture'
+import { fixture, getFileContents } from '../../testing-utils'
 
 // Four entries at different depths whose declarations reference each other. A
 // reference to another entry has to be relative to the importing chunk —
 // `../mid/index.js` from `top/`, but `../../mid/index.js` from `nest/deep/`.
-// Built in a copy, so the build cannot touch the checked-in fixture.
-const dir = copyFixture(__dirname)
-const distDir = path.join(dir, 'dist')
+const fx = fixture(__dirname)
 
 async function build() {
-  await removeDirectory(distDir)
-  const result = await executeBunchee(['--cwd', dir], {})
+  const result = await fx.build()
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
-  return await getFileContents(distDir)
+  return await getFileContents(fx.distDir)
 }
 
 describe('integration - merge-entries-shards', () => {

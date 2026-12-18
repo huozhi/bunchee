@@ -1,28 +1,22 @@
-import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
+  fixture,
   getFileContents,
   getFileNamesFromDirectory,
-  removeDirectory,
 } from '../../testing-utils'
-import { executeBunchee } from '../../testing-utils/shared'
-import { copyFixture } from '../../testing-utils/fixture'
 
 // Nine entries with no directive layers: every entry merges into one graph per
 // output.
-// Built in a copy, so the build cannot touch the checked-in fixture.
-const dir = copyFixture(__dirname)
-const distDir = path.join(dir, 'dist')
+const fx = fixture(__dirname)
 
 async function build(env: NodeJS.ProcessEnv = {}) {
-  await removeDirectory(distDir)
-  const result = await executeBunchee(['--cwd', dir], { env })
+  const result = await fx.build({ env })
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
   return {
     stdout: result.stdout,
-    files: await getFileNamesFromDirectory(distDir),
-    contents: await getFileContents(distDir),
+    files: await getFileNamesFromDirectory(fx.distDir),
+    contents: await getFileContents(fx.distDir),
   }
 }
 

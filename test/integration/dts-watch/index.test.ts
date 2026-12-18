@@ -2,10 +2,10 @@ import { fork } from 'child_process'
 import { readFile, writeFile } from 'fs/promises'
 import path from 'path'
 import { expect, it } from 'vitest'
-import { removeDirectory } from '../../testing-utils'
-import { copyFixture } from '../../testing-utils/fixture'
+import { fixture } from '../../testing-utils'
 
-const dir = copyFixture(__dirname)
+const fx = fixture(__dirname)
+const dir = fx.dir
 const shared = path.join(dir, 'src/shared.ts')
 const declaration = path.join(dir, 'dist/index.d.ts')
 
@@ -42,7 +42,6 @@ async function waitForDeclaration(
 // to rebuild the declarations, not only the JS.
 it('rebuilds declarations when a source changes in watch mode', async () => {
   const original = await readFile(shared, 'utf-8')
-  await removeDirectory(path.join(dir, 'dist'))
   const assetPath = process.env.POST_BUILD
     ? '../../../dist/bin/cli.js'
     : '../../../src/bin/index.ts'

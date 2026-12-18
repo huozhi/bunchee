@@ -7,8 +7,7 @@ export * from './helpers'
 
 export { runCli } from './cli'
 export { createJob } from './integration'
-export { buildFixture } from './build-fixture'
-export { copyFixture, writeFixture } from './fixture'
+export { fixture, type Fixture } from './fixture'
 
 export async function getFileNamesFromDirectory(directory: string) {
   const files = await glob(

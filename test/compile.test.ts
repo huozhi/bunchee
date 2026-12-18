@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import fs, { promises as fsp } from 'fs'
 import { resolve, dirname, extname } from 'path'
-import { copyFixture, existsFile, fullExtension } from './testing-utils'
+import { existsFile, fixture, fullExtension } from './testing-utils'
 
 const assetPath = process.env.POST_BUILD ? '..' : '../src/index.ts'
 
@@ -104,7 +104,7 @@ async function compareOrUpdateSnapshot(
 for (const unitName of unitTestDirs) {
   it(`should compile ${unitName} case correctly`, async () => {
     // Built in a copy; the snapshots stay in the unit's own __snapshot__.
-    const dir = copyFixture(resolve(baseUnitTestDir, unitName))
+    const dir = fixture(resolve(baseUnitTestDir, unitName)).dir
     const inputFile = resolve(dir, 'input')
     const ext = ['.js', '.jsx', '.ts', '.tsx'].find((ext) =>
       fs.existsSync(`${inputFile}${ext}`),

@@ -5,13 +5,12 @@ import {
   assertContainFiles,
   assertFilesContent,
   createJob,
+  type Fixture,
 } from '../../testing-utils'
 import { existsSync } from 'fs'
 
-async function seedDist(dir: string) {
-  await fsp.mkdir(join(dir, 'dist'), { recursive: true })
-  await fsp.writeFile(join(dir, 'dist', 'no-clean.json'), '{}')
-}
+/** A file in dist from an earlier build. */
+const seedDist = (fx: Fixture) => fx.write('dist/no-clean.json', '{}')
 
 describe('integration - no-clean flag', () => {
   const { distDir } = createJob({

@@ -11,8 +11,7 @@ describe('integration prepare-js', () => {
   const { dir, job } = createJob({
     directory: __dirname,
     args: ['prepare'],
-    beforeBuild: (dir) =>
-      fsp.writeFile(join(dir, './package.json'), '{ "type": "commonjs" }'),
+    beforeBuild: (fx) => fx.write('package.json', { type: 'commonjs' }),
   })
 
   it('should set type to module and use correct extensions', async () => {

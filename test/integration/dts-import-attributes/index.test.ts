@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { buildFixture } from '../../testing-utils'
+import { fixture } from '../../testing-utils'
 
-const fixture = {
+const files = {
   'package.json': {
     name: 'dts-import-attributes',
     type: 'module',
@@ -46,9 +46,9 @@ export const value: number = 1
 
 describe('integration - dts-import-attributes', () => {
   it('keeps imports of files typed by ambient modules, with their attributes', async () => {
-    const out = await buildFixture(fixture)
-    expect(out.code).toBe(0)
-    const declarations = out.read('dist/index.d.ts')
+    const fx = fixture(files)
+    expect((await fx.build()).code).toBe(0)
+    const declarations = fx.read('dist/index.d.ts')
     expect(declarations).toContain(
       `import sheet from './styles.css' with { type: "css" };`,
     )
