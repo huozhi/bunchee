@@ -1,18 +1,18 @@
 # bunchee
 bunchee is a zero-config TypeScript & JavaScript bundler designed to create optimized Node.js and browser-friendly packages. It focuses on simplicity, speed, and developer-friendly defaults, making it an excellent choice for bundling modern JavaScript libraries.
 
-## Latest Release: bunchee 7.0.0
+## Latest Release: bunchee 7.2.0
 
-- Up to 5.3x faster than bunchee 6.12.2 on a 57-entry build with declaration output (median of seven warm runs on Node.js 24.18).
-- New package lint checks detect invalid export-condition ordering, missing declared outputs, and unsafe `workspace:` dependency ranges before publishing.
-- Package preparation is ESM-first and uses standards-based package exports.
+- Built-in declaration bundler and SWC plugin.
+- Reads tsconfig.json without loading the TypeScript compiler.
+- Supports TypeScript 7.1.
 
-Release notes: https://github.com/huozhi/bunchee/releases/tag/v7.0.0
+Release notes: https://github.com/huozhi/bunchee/releases/tag/v7.2.0
 
 ### Migrating from bunchee 6
 
 - bunchee 7 requires Node.js 22.12 or newer.
-- The default JavaScript target is ES2022. Pass `--target` or configure `compilerOptions.target` when an older output target is required.
+- The default JavaScript target is ES2022. Set `compilerOptions.target` in tsconfig.json when an older target is required, or pass `--target` if tsconfig.json does not set one.
 - The `bunchee` package itself is ESM. Replace CommonJS `require('bunchee')` calls with ESM imports.
 - `bunchee prepare` generates ESM-only packages by default. Pass `--cjs` to generate both ESM and CommonJS exports.
 - The old `--prepare` build flag has been removed. Run `bunchee prepare` explicitly.
@@ -74,6 +74,8 @@ Bundle a JavaScript or TypeScript entry file:
 bunchee src/index.js --output dist/bundle.js
 ```
 
+If the package also has a `src/index` file, bunchee currently builds that file instead of the one you pass. Add an export for the file in that case. This also applies to the API.
+
 ### API
 Use bunchee programmatically in your Node.js scripts:
 ```javascript
@@ -85,11 +87,89 @@ await bundle(path.resolve('src/index.js'), {
 })
 ```
 
-## Example Configuration
-Although bunchee requires no config, you can customize options via CLI flags or programmatically:
-- Specify input and output files
-- Enable/disable source maps
-- Choose output formats (ESM, CJS)
+Pass an empty entry to build everything in package.json: `await bundle('', { clean: true })`. `clean` is off by default in the API and on in the CLI.
+
+Options: `file`, `format`, `cwd`, `target`, `runtime` ('browser' | 'node'), `external` (string[], or null to bundle every dependency), `env` (string[]), `dts` (false, or `{ respectExternal: true }`), `tsconfig`, `minify`, `sourcemap`, `clean`, `watch`, `unbundle`, `onSuccess` (shell command or function).
+
+## CLI Reference
+
+Commands: `bunchee [entry] [options]`, `bunchee prepare [--cjs]`, `bunchee lint`.
+
+- `-o, --output <file>`: output file for a single entry
+- `-f, --format <format>`: format used with `--output`: esm (default), cjs, iife, umd, amd, system
+- `-w, --watch`: rebuild on changes
+- `-m, --minify`: minify and emit source maps; add `--no-sourcemap` to leave them out
+- `--sourcemap`: emit source maps
+- `--target <target>`: syntax target, es2022 by default
+- `--runtime <runtime>`: browser (default) or node
+- `--env <names>`: variables to inline, separated by commas
+- `--external <names>`: packages to keep as imports, separated by commas
+- `--no-external`: bundle every dependency
+- `--no-dts`: skip declaration files
+- `--dts-bundle`: inline types from packages that are not external
+- `--tsconfig <file>`: path to the tsconfig file
+- `--no-clean`: keep existing files in the output directory
+- `--unbundle`: emit one file per source module (experimental)
+- `--success <cmd>`: command to run after a successful build
+- `--cwd <dir>`: project directory
+
+## Entry Files and Output Formats
+
+Each export name maps to a source file: `"."` to `src/index.ts`, `"./lite"` to `src/lite.ts`, `"./react"` to `src/react/index.ts`.
+
+`.mjs` outputs are ES modules and `.cjs` outputs are CommonJS. `.js` follows the package `type`. To publish both formats:
+
+```json
+{
+  "type": "module",
+  "exports": {
+    "import": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "require": {
+      "types": "./dist/index.d.cts",
+      "default": "./dist/index.cjs"
+    }
+  }
+}
+```
+
+Type errors do not fail the build. Run `tsc --noEmit` separately.
+
+## Conditions
+
+Runtime conditions: react-server, react-native, edge-light, browser, node, workerd, deno, bun, electron. Add a source file with the same suffix, such as `src/index.react-server.ts`, to use different source code. Otherwise the condition is built from the default source.
+
+The `development` and `production` conditions set `process.env.NODE_ENV` in their builds.
+
+## Dependencies
+
+`dependencies` and `peerDependencies` are kept as imports. `devDependencies` are bundled when imported.
+
+## Shared Modules
+
+Files and directories whose names start with an underscore, such as `src/_context.ts`, become one private output file shared by all entries and runtime conditions.
+
+## Path Aliases
+
+`paths` in tsconfig.json and `imports` in package.json are resolved at build time.
+
+## Environment Variables
+
+`bunchee --env=API_URL,NODE_ENV` inlines the listed variables. Variables that are not listed stay as `process.env.NAME`.
+
+## Syntax Target
+
+bunchee uses the first of these that is set: `compilerOptions.target` in tsconfig.json; `browserslist` in package.json, for the browser runtime; `--target`, es2022 by default.
+
+## Unbundle (experimental)
+
+`bunchee --unbundle` writes one output file per source module that the exports reach. It requires `exports` or `bin`, and does not support `--watch` or `--output`. Bundled dependencies go to `_vendor/` and generated modules to `_virtual/`.
+
+## Lint
+
+`bunchee lint` checks package.json and exits with code 1 if it finds a problem. Run it after a build so that it can check the output files.
 
 ## Asset Handling
 ### Text Files
@@ -105,6 +185,12 @@ import readme from './README.md?raw'    // Markdown as string
 import config from './config.json?raw'  // JSON as string (not parsed)
 import styles from './styles.css?raw'   // CSS as string
 ```
+
+### Other Imports
+- `.css`: minified into the JavaScript bundle and applied in the browser through `document.adoptedStyleSheets`
+- `.json`: parsed value
+- `.wasm`: a function that returns a promise for the compiled module, or the instance if you pass imports
+- `.node`: the addon; its binary is copied next to the output
 
 ## Server Components
 

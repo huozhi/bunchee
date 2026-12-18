@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>bunchee</title>
+  <path fill="#ffb877" d="M7 17.5 32 3 57 17.5V46.5L32 61 7 46.5Z" />
+  <path fill="#ffdeb9" d="M7 17.5 32 3 57 17.5 32 32Z" />
+  <path fill="#b18e7a" d="M32 32 57 17.5V46.5L32 61Z" />
+</svg>
