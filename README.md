@@ -370,6 +370,8 @@ A command to be executed after a build is successful can be specified using the 
 bunchee --watch --success "node ./dist/index.js"
 ```
 
+In watch mode, the command runs after the first build and again after each successful rebuild. If it is still running, for example a server, it is stopped first.
+
 #### Prepare Package
 
 ```sh

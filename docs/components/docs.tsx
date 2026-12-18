@@ -440,7 +440,11 @@ import addon from './addon.node'`}</CodeBlock>
         body: (
           <>
             <CodeBlock>{`bunchee --watch                           # rebuild on changes
-bunchee --success "node ./dist/index.js"  # run after a one-time build`}</CodeBlock>
+bunchee --success "node ./dist/index.js"  # run after a build
+bunchee --watch --success "node ./dist/index.js"`}</CodeBlock>
+            <p>
+              In watch mode, the command restarts after each successful rebuild.
+            </p>
           </>
         ),
       },

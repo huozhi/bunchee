@@ -108,7 +108,7 @@ Commands: `bunchee [entry] [options]`, `bunchee prepare [--cjs]`, `bunchee lint`
 - `--tsconfig <file>`: path to the tsconfig file
 - `--no-clean`: keep existing files in the output directory
 - `--unbundle`: emit one file per source module (experimental)
-- `--success <cmd>`: command to run after a successful build
+- `--success <cmd>`: command to run after a successful build; with `--watch`, it runs again after each rebuild, and a command that is still running is stopped first
 - `--cwd <dir>`: project directory
 
 ## Entry Files and Output Formats

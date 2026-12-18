@@ -28,11 +28,16 @@ import {
 } from './typescript'
 import { collectEntriesFromParsedExports } from './entries'
 import { createMergedRollupJobs } from './rollup-job'
-import { spawn } from 'child_process'
+import type { RollupWatcher } from 'rollup'
 import { logger } from './logger'
 import { endProfile, startProfile } from './lib/profile'
 import { createBuildMode } from './build-modes'
 import { createOutputCleaner } from './lib/output-cleaner'
+import {
+  createSuccessRunner,
+  onWatchersSuccess,
+  spawnCommand,
+} from './lib/on-success'
 
 function assignDefault(
   options: BundleConfig,
@@ -254,14 +259,16 @@ async function bundle(
     options._callbacks?.onBuildEnd?.(assetJobs)
     mode.finish(buildContext)
 
-    // Finished building successfully
-    if (onSuccess) {
+    if (onSuccess && options.watch) {
+      // Nothing is built yet: run after the first build and every rebuild.
+      onWatchersSuccess(
+        assetJobs as RollupWatcher[],
+        createSuccessRunner(onSuccess, cwd),
+      )
+    } else if (onSuccess) {
+      // Finished building successfully
       if (typeof onSuccess === 'string') {
-        const successProg = spawn(onSuccess, {
-          shell: true,
-          stdio: 'inherit',
-          cwd,
-        })
+        const successProg = spawnCommand(onSuccess, cwd)
         successProg.on('exit', (code) => {
           if (code) {
             process.exitCode = code
