@@ -6,8 +6,10 @@ import {
   removeDirectory,
 } from '../../testing-utils'
 import { executeBunchee } from '../../testing-utils/shared'
+import { copyFixture } from '../../testing-utils/fixture'
 
-const dir = __dirname
+// Built in a copy, so the build cannot touch the checked-in fixture.
+const dir = copyFixture(__dirname)
 const distDir = path.join(dir, 'dist')
 const PROFILE_PREFIX = 'BUNCHEE_PROFILE '
 

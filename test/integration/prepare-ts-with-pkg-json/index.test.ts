@@ -1,21 +1,18 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import fsp from 'fs/promises'
 import { join } from 'path'
 import { assertContainFiles, createJob } from '../../testing-utils'
 
 describe('integration prepare-ts-with-pkg-json', () => {
-  const dir = __dirname
-
   describe('with no exports', () => {
-    beforeAll(async () => {
-      await fsp.writeFile(
-        join(dir, './package.json'),
-        JSON.stringify({ name: 'prepare-ts-with-pkg-json' }, null, 2),
-      )
-    })
-    createJob({
+    const { dir } = createJob({
       directory: __dirname,
       args: ['prepare', '--cjs'],
+      beforeBuild: (dir) =>
+        fsp.writeFile(
+          join(dir, './package.json'),
+          JSON.stringify({ name: 'prepare-ts-with-pkg-json' }, null, 2),
+        ),
     })
     it('should contain output files', async () => {
       assertContainFiles(dir, ['package.json'])
@@ -30,26 +27,25 @@ describe('integration prepare-ts-with-pkg-json', () => {
   })
 
   describe('with existing exports', () => {
-    beforeAll(async () => {
-      await fsp.writeFile(
-        join(dir, './package.json'),
-        JSON.stringify(
-          {
-            name: 'prepare-ts-with-pkg-json',
-            exports: {
-              '.': {
-                default: './dist/index.js',
-              },
-            },
-          },
-          null,
-          2,
-        ),
-      )
-    })
-    createJob({
+    const { dir } = createJob({
       directory: __dirname,
       args: ['prepare', '--cjs'],
+      beforeBuild: (dir) =>
+        fsp.writeFile(
+          join(dir, './package.json'),
+          JSON.stringify(
+            {
+              name: 'prepare-ts-with-pkg-json',
+              exports: {
+                '.': {
+                  default: './dist/index.js',
+                },
+              },
+            },
+            null,
+            2,
+          ),
+        ),
     })
     it('should not override existing exports field', async () => {
       assertContainFiles(dir, ['package.json'])

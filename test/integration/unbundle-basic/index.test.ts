@@ -50,7 +50,7 @@ test('minification produces a sourcemap for each emitted module', async () => {
     args: ['--unbundle', '--minify'],
   })
   expect(result.code).toBe(0)
-  const names = await getFileNamesFromDirectory(distDir)
+  const names = await getFileNamesFromDirectory(result.distDir)
   expect(names.filter((name) => !name.endsWith('.map'))).toHaveLength(6)
   for (const name of names.filter((name) => !name.endsWith('.map')))
     expect(names).toContain(`${name}.map`)

@@ -4,8 +4,7 @@ import { join } from 'path'
 import { assertContainFiles, createJob } from '../../testing-utils'
 
 describe('integration prepare-ts-with-private-file', () => {
-  const dir = __dirname
-  createJob({
+  const { dir } = createJob({
     args: ['prepare'],
     directory: __dirname,
   })

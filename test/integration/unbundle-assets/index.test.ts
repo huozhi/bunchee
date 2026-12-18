@@ -12,7 +12,7 @@ import {
 
 const exec = promisify(execFile)
 const execShell = promisify(execCallback)
-const { job, distDir } = createJob({
+const { job, dir, distDir } = createJob({
   directory: __dirname,
   args: ['--unbundle', '--runtime', 'node'],
 })
@@ -79,7 +79,7 @@ test('npm pack publishes every unbundled file, including _vendor and _virtual', 
   const { stdout } = await execShell(
     'npm pack --dry-run --json --ignore-scripts',
     {
-      cwd: __dirname,
+      cwd: dir,
       env: {
         ...process.env,
         npm_config_cache: path.join(os.tmpdir(), 'bunchee-unbundle-npm-cache'),

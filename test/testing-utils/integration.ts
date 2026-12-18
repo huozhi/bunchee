@@ -11,6 +11,8 @@ type IntegrationTestOptions = {
   abortTimeout?: number
   hookTimeout?: number
   directory: string
+  /** Runs on the fixture's copy before the build, such as to seed `dist`. */
+  beforeBuild?: (dir: string) => unknown
 }
 
 /** Sync testing helper */
@@ -20,6 +22,7 @@ export function createJob({
   abortTimeout,
   hookTimeout,
   directory,
+  beforeBuild,
 }: IntegrationTestOptions) {
   return createSyncTest<ExcuteBuncheeResult>({
     args: args ?? [],
@@ -27,6 +30,7 @@ export function createJob({
     abortTimeout,
     hookTimeout,
     directory,
+    beforeBuild,
     run: executeBunchee,
   })
 }

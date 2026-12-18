@@ -33,7 +33,7 @@ function findChrome(): string | undefined {
 }
 
 const chrome = findChrome()
-const { job } = createJob({ directory: __dirname })
+const { job, dir } = createJob({ directory: __dirname })
 
 function serve(): Promise<http.Server> {
   const types: Record<string, string> = {
@@ -41,8 +41,8 @@ function serve(): Promise<http.Server> {
     '.js': 'text/javascript',
   }
   const server = http.createServer((req, res) => {
-    const file = path.join(__dirname, new URL(req.url!, 'http://x').pathname)
-    if (!file.startsWith(__dirname) || !existsSync(file)) {
+    const file = path.join(dir, new URL(req.url!, 'http://x').pathname)
+    if (!file.startsWith(dir) || !existsSync(file)) {
       res.writeHead(404).end()
       return
     }

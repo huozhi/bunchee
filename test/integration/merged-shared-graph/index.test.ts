@@ -6,15 +6,17 @@ import {
   removeDirectory,
 } from '../../testing-utils'
 import { executeBunchee } from '../../testing-utils/shared'
+import { copyFixture } from '../../testing-utils/fixture'
 
 // Two entries published as both `import` and `require`. The two formats describe
 // the same entries, so the modules behind them are parsed, transformed and
 // tree-shaken once and the graph is written twice.
-const distDir = path.join(__dirname, 'dist')
+const dir = copyFixture(__dirname)
+const distDir = path.join(dir, 'dist')
 
 async function build(env: NodeJS.ProcessEnv = {}) {
   await removeDirectory(distDir)
-  const result = await executeBunchee(['--cwd', __dirname], { env })
+  const result = await executeBunchee(['--cwd', dir], { env })
   expect(result.stderr).toBe('')
   expect(result.code).toBe(0)
   return {

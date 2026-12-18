@@ -3,6 +3,7 @@ import { fork } from 'child_process'
 import { CreateTestResultExtra } from './helpers'
 import path from 'path'
 import * as debug from './debug'
+import { copyForBuild, planCopyForBuild } from './fixture'
 
 export async function createAsyncTest<T>({
   args,
@@ -21,7 +22,7 @@ export async function createAsyncTest<T>({
     processOptions?: { abortTimeout?: number },
   ) => Promise<T>
 }) {
-  const fixturesDir = directory
+  const fixturesDir = copyForBuild(directory)
   const distDir = path.join(fixturesDir, './dist')
   let distFile = ''
 
@@ -37,7 +38,7 @@ export async function createAsyncTest<T>({
   reportOutputOnFailure(() => result)
   return {
     ...result,
-    dir: directory,
+    dir: fixturesDir,
     distDir,
     distFile,
   }
@@ -49,6 +50,7 @@ export function createSyncTest<T>({
   directory,
   abortTimeout,
   hookTimeout,
+  beforeBuild,
   run,
 }: {
   args: string[]
@@ -56,13 +58,15 @@ export function createSyncTest<T>({
   directory: string
   abortTimeout?: number
   hookTimeout?: number
+  beforeBuild?: (dir: string) => unknown
   run: (
     args: string[],
     options: ExecuteOptions,
     processOptions?: { abortTimeout?: number },
   ) => Promise<T>
 }): Omit<CreateTestResultExtra, 'distFile'> & { job: T } {
-  const fixturesDir = directory
+  const fixture = planCopyForBuild(directory)
+  const fixturesDir = fixture.dir
   const distDir = path.join(fixturesDir, './dist')
 
   if (!args.includes('--cwd')) {
@@ -80,7 +84,8 @@ export function createSyncTest<T>({
   ) as any
 
   beforeAll(async () => {
-    // execute the job
+    fixture.create()
+    await beforeBuild?.(fixturesDir)
     result = await run(args, options, { abortTimeout })
   }, hookTimeout)
   // The build runs once for the whole file; its output is shown with the
@@ -99,7 +104,7 @@ export function createSyncTest<T>({
       return resultProxy
     },
     distDir,
-    dir: directory,
+    dir: fixturesDir,
   }
 }
 
@@ -114,7 +119,7 @@ function printOutput(result: unknown) {
   if (stderr) process.stderr.write(stderr)
 }
 
-function reportOutputOnFailure(result: () => unknown) {
+export function reportOutputOnFailure(result: () => unknown) {
   try {
     onTestFailed(() => printOutput(result()))
   } catch {

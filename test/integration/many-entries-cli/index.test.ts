@@ -6,11 +6,13 @@ import {
   stripANSIColor,
 } from '../../testing-utils'
 import { executeBunchee } from '../../testing-utils/shared'
+import { copyFixture } from '../../testing-utils/fixture'
 
 // Nine entries, and the `.` export has no src/index.ts behind it — it exists
 // only because an entry file is passed on the command line. The CLI entry goes
 // through the same merged graphs as everything else.
-const dir = __dirname
+// Built in a copy, so the build cannot touch the checked-in fixture.
+const dir = copyFixture(__dirname)
 const distDir = path.join(dir, 'dist')
 
 async function build() {

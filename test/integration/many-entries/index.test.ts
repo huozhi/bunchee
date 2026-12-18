@@ -6,10 +6,12 @@ import {
   removeDirectory,
 } from '../../testing-utils'
 import { executeBunchee } from '../../testing-utils/shared'
+import { copyFixture } from '../../testing-utils/fixture'
 
 // Nine entries with no directive layers: every entry merges into one graph per
 // output.
-const dir = __dirname
+// Built in a copy, so the build cannot touch the checked-in fixture.
+const dir = copyFixture(__dirname)
 const distDir = path.join(dir, 'dist')
 
 async function build(env: NodeJS.ProcessEnv = {}) {

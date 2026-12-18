@@ -6,12 +6,14 @@ import {
   removeDirectory,
 } from '../../testing-utils'
 import { executeBunchee } from '../../testing-utils/shared'
+import { copyFixture } from '../../testing-utils/fixture'
 
 // A bin entry and an `edge-light` condition alongside plain ones. Neither rules
 // merging out: the bin is just another input whose own module gets the shebang,
 // and the condition puts its entry in a separate group because it resolves
 // sibling imports differently.
-const dir = __dirname
+// Built in a copy, so the build cannot touch the checked-in fixture.
+const dir = copyFixture(__dirname)
 const distDir = path.join(dir, 'dist')
 
 async function build(env: NodeJS.ProcessEnv = {}) {

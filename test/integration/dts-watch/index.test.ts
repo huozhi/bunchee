@@ -3,8 +3,9 @@ import { readFile, writeFile } from 'fs/promises'
 import path from 'path'
 import { expect, it } from 'vitest'
 import { removeDirectory } from '../../testing-utils'
+import { copyFixture } from '../../testing-utils/fixture'
 
-const dir = __dirname
+const dir = copyFixture(__dirname)
 const shared = path.join(dir, 'src/shared.ts')
 const declaration = path.join(dir, 'dist/index.d.ts')
 

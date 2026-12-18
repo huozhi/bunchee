@@ -6,13 +6,15 @@ import {
   removeDirectory,
 } from '../../testing-utils'
 import { executeBunchee } from '../../testing-utils/shared'
+import { copyFixture } from '../../testing-utils/fixture'
 
 // `widget.ts` carries `'use client'` and is reached from both a server-layer
 // entry (`.`) and a client-layer one (`./ui`). One graph holding both entries
 // only gets to place that module once, so it has to land in its own chunk for
 // the boundary to survive — inlining it into `ui` would leave the server entry
 // importing client code directly.
-const dir = __dirname
+// Built in a copy, so the build cannot touch the checked-in fixture.
+const dir = copyFixture(__dirname)
 const distDir = path.join(dir, 'dist')
 
 async function build(env: NodeJS.ProcessEnv = {}) {
