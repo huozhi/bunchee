@@ -169,6 +169,8 @@ type BuildContext = {
   entries: Entries
   /** Exports that are CSS files, which are not part of `entries`. */
   cssExports: CssExport[]
+  /** Whether a warning about exports without a source was shown. */
+  hasMissingSources: boolean
   pkg: PackageMetadata
   cwd: string
   tsOptions: TypescriptOptions

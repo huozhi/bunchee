@@ -32,6 +32,7 @@ import { dropsCssImports } from './css'
 import { createMergedRollupJobs } from './rollup-job'
 import type { RollupWatcher } from 'rollup'
 import { logger } from './logger'
+import { findMissingSources, formatMissingSources } from './lib/missing-sources'
 import { endProfile, startProfile } from './lib/profile'
 import { createBuildMode } from './build-modes'
 import { createOutputCleaner } from './lib/output-cleaner'
@@ -164,6 +165,7 @@ async function bundle(
     }
   }
 
+  const declaredExports: ParsedExportsInfo = new Map(parsedExportsInfo)
   const { cssExports, missing: missingCss } = mainExportPath
     ? { cssExports: [], missing: [] }
     : takeCssExports(parsedExportsInfo, cwd)
@@ -199,12 +201,25 @@ async function bundle(
   const missingEntries = [...parsedExportsInfo.keys()]
     .filter((key) => !entries[key] && key !== './package.json')
     .concat(missingCss)
-  if (missingEntries.length > 0) {
-    logger.warn(
-      `The following exports are defined in package.json but missing source files:\n${missingEntries
-        .map((name) => `⨯ ${name}`)
-        .join('\n')}\n`,
-    )
+  const missingSources = mainExportPath
+    ? []
+    : await findMissingSources({
+        cwd,
+        pkg,
+        missing: new Map(
+          missingEntries.map((key) => [key, declaredExports.get(key)!]),
+        ),
+        declared: [...declaredExports.keys()],
+        builtSources: [
+          ...Object.values(entries).map((entry) => entry.source),
+          ...cssExports.map((item) => item.source),
+        ],
+        builtFiles: Object.values(entries).flatMap((entry) =>
+          entry.targets.map((target) => target.path),
+        ),
+      })
+  if (missingSources.length > 0) {
+    logger.warn(formatMissingSources(missingSources))
   }
 
   const hasTypeScriptFiles = Object.values(entries).some((entry) =>
@@ -239,6 +254,7 @@ async function bundle(
     cleanOutputDir: createOutputCleaner(cwd),
     entries,
     cssExports,
+    hasMissingSources: missingSources.length > 0,
     pkg,
     cwd,
     tsOptions: defaultTsOptions,

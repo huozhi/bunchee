@@ -335,6 +335,8 @@ async function run(args: CliArgs) {
     } else {
       stopSpinner()
       if (assetJobs.length === 0) {
+        // The warning about the exports without a source says more.
+        if (initialBuildContext?.hasMissingSources) return
         logger.warn(
           'The "src" directory does not contain any entry files. ' +
             'For proper usage, please refer to the following link: ' +

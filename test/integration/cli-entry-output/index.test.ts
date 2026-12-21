@@ -12,7 +12,7 @@ describe('integration - cli entry next to src/index', () => {
       'foo.js': /'shared'[^]*'foo '/,
       'foo.d.ts': 'declare const foo: string',
     })
-    expect(out.stderr).not.toContain('missing source files')
+    expect(out.stderr).not.toContain('have no source file')
   })
 
   it('builds the given entry as the main export without -o', async () => {
