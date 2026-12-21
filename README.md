@@ -24,6 +24,8 @@ By using the standard `exports` configuration as the single source of truth, **b
 
 > Migrating from bunchee 6? See the [bunchee 7 migration guide](https://github.com/huozhi/bunchee/blob/main/docs/MIGRATION.md).
 
+> Coming from tsup? A coding agent can do the migration with the [migrate-from-tsup skill](https://github.com/huozhi/bunchee/blob/main/skills/migrate-from-tsup/SKILL.md). Add it with `npx skills add huozhi/bunchee`.
+
 ### Installation
 
 ```sh
