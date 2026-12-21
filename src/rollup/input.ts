@@ -22,6 +22,7 @@ import { rawContent } from '../plugins/raw-plugin'
 import { aliasEntries, getAliasFormat } from '../plugins/alias-plugin'
 import { prependShebang } from '../plugins/prepend-shebang'
 import { swcHelpersWarningPlugin } from '../plugins/swc-helpers-warning-plugin'
+import { undeclaredImportsPlugin } from '../plugins/undeclared-imports-plugin'
 import { swc, toSwcTarget } from '../plugins/swc'
 import { createDeclarationEmitter, dts } from '../dts'
 import {
@@ -209,13 +210,21 @@ export async function buildInputConfig(
     mergedInputs,
     exportCondition.targets[0],
   )
-  const commonPlugins = [json(), sizePlugin]
+  const undeclaredImports = undeclaredImportsPlugin({
+    cwd,
+    pkg,
+    external: bundleConfig.external ?? [],
+    dts,
+    reported: pluginContext.undeclaredImports,
+  })
+  const commonPlugins = [json(), sizePlugin, undeclaredImports]
 
   const typesPlugins: (Plugin | false)[] = [
     ...modePlugins,
     aliasPlugin,
     // JSON modules are typed by the declaration plugin, not turned into code.
     sizePlugin,
+    undeclaredImports,
     inlineCss({ skip: true }),
   ]
 

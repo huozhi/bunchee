@@ -235,6 +235,7 @@ async function bundle(
     pluginContext: {
       outputState,
       moduleDirectiveLayerMap: new Map(),
+      undeclaredImports: new Set(),
     },
   }
 

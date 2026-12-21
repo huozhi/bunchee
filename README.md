@@ -157,6 +157,8 @@ The `dependencies` and `peerDependencies` will be marked as externalized and won
 }
 ```
 
+If the output or its type declarations import a package that `package.json` does not declare, the build warns about it, as the package would be missing for whoever installs yours. Declare it in `dependencies` or `peerDependencies`, or pass it to `--external` if the runtime provides it.
+
 ### Multiple Runtime
 
 For exports condition like `react-native`, `react-server` and `edge-light` as they're special platforms, they could have different exports or different code conditions. In this case bunchee provides an override input source file convention if you want to build them as different code bundle.
