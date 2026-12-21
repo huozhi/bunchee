@@ -7,12 +7,12 @@ import {
   lint as lintPackage,
   lintBeforeBuild as lintPackageBeforeBuild,
 } from '../lint'
-import { exit, hasPackageJson } from '../utils'
+import { hasPackageJson } from '../utils'
 import { logger, setActiveSpinner } from '../logger'
 import { bundle } from '../../src/index'
 import { prepare } from '../prepare'
 import { RollupWatcher } from 'rollup'
-import { normalizeError } from '../lib/normalize-error'
+import { formatError } from '../lib/format-error'
 import { createSpinner } from 'nanospinner'
 import { createRequire } from 'module'
 import { endProfile, startProcessProfile, startProfile } from '../lib/profile'
@@ -41,7 +41,7 @@ Options:
   -h, --help             output usage information
 
   --external <mod>       specify an external dependency, separate by comma
-  --no-external          do not bundle external dependencies
+  --no-external          bundle all dependencies into the output
   --no-clean             do not clean dist folder before building, default: false
   --target <target>      js features target: swc target es versions. default: es2022
   --runtime <runtime>    build runtime (node, browser). default: browser
@@ -407,8 +407,7 @@ async function main() {
       error = err
     }
     if (error || !params) {
-      // if (!error) help()
-      return exit(error as Error)
+      throw error ?? new Error('Failed to parse the command line arguments')
     }
     if ('cmd' in params) {
       return
@@ -469,9 +468,15 @@ function logWatcherBuildTime(result: RollupWatcher[], spinner: Spinner) {
   })
 }
 
-function logError(err: unknown) {
-  const error = normalizeError(err)
-  logger.error(error)
+const loggedErrors = new WeakSet<object>()
+
+/** Logs an error once: a failed build is reported as it fails and rethrown. */
+function logError(error: unknown) {
+  if (error instanceof Error) {
+    if (loggedErrors.has(error)) return
+    loggedErrors.add(error)
+  }
+  logger.error(formatError(error))
 }
 
 main().catch((error) => {
