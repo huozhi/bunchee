@@ -140,6 +140,14 @@ function substituteWildcardDeep(
   return result
 }
 
+/** Whether every file of an export value is a CSS file. */
+function isCssExport(exportValue: ExportCondition): boolean {
+  if (exportValue == null) return false
+  if (typeof exportValue === 'string') return exportValue.endsWith('.css')
+  const values = Object.values(exportValue)
+  return values.length > 0 && values.every(isCssExport)
+}
+
 /**
  * Rewrite wildcard keys into concrete ones before any walking happens.
  *
@@ -157,7 +165,11 @@ async function expandExportKeys(
     const isExportPath = exportKey.startsWith('.')
 
     if (isExportPath && hasWildcardPattern(exportKey) && cwd) {
-      const expanded = await expandWildcardPattern(exportKey, cwd)
+      const expanded = await expandWildcardPattern(
+        exportKey,
+        cwd,
+        isCssExport(exportValue),
+      )
       for (const [concreteExportPath, matchedSubpath] of expanded) {
         pairs.push([
           concreteExportPath,

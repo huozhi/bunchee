@@ -8,6 +8,7 @@ import {
 
 import { statSync } from 'fs'
 
+import { buildCssConfig } from './css'
 import { buildMergedConfigs } from './rollup/merged-config'
 import {
   BuildContext,
@@ -56,7 +57,8 @@ export async function createMergedRollupJobs(
   const typesConfigs = generateTypes
     ? await buildMergedConfigs(options, buildContext, { dts: true, isFromCli })
     : []
-  const allConfigs = assetsConfigs.concat(typesConfigs)
+  const cssConfig = buildCssConfig(options, buildContext)
+  const allConfigs = assetsConfigs.concat(typesConfigs, cssConfig ?? [])
   endProfile('bundle.config', configStarted, {
     graphs: allConfigs.length,
     merged: true,

@@ -535,6 +535,28 @@ import './style.css'
 export const Foo = () => <div className="foo">foo</div>
 ```
 
+#### CSS Files as Exports
+
+To publish a stylesheet that users import themselves, which also works with server rendering, add it to `exports`. The source is the file of the same name in `src`:
+
+```json5
+{
+  "exports": {
+    ".": "./dist/index.js",
+    // entry: ./src/style.css
+    "./style.css": "./dist/style.css",
+    // entries: ./src/themes/*.css
+    "./themes/*.css": "./dist/themes/*.css",
+  },
+  // Keeps bundlers from dropping `import 'coffee/style.css'`
+  "sideEffects": ["**/*.css"],
+}
+```
+
+`@import`s of local files are inlined, and files used with a relative `url()` are copied next to the output. An `@import` of a package in `dependencies` or `peerDependencies` stays in the output, like it does in JavaScript. The rest of the CSS is written as is, or without comments and extra whitespace with `--minify`.
+
+CSS imported from JavaScript is still bundled into the JavaScript. Import a file from one or the other, not both.
+
 ### Text Files
 
 If you just want to import a file as string content, you can name the extension as `.txt` or `.data` and it will be bundled as string content.

@@ -139,6 +139,7 @@ describe('parse-exports', () => {
     expect(wildcard.expandWildcardPattern).toHaveBeenCalledWith(
       './features/*',
       mockCwd,
+      false,
     )
 
     // Verify wildcard exports were expanded

@@ -15,6 +15,18 @@ export function getPackageName(specifier: string): string | undefined {
   return name ? `${scope}/${name}` : undefined
 }
 
+/** The packages that installing this one brings along, or asks for. */
+export function declaredPackages(pkg: PackageMetadata): Set<string> {
+  return new Set(
+    [
+      pkg.dependencies,
+      pkg.peerDependencies,
+      pkg.peerDependenciesMeta,
+      pkg.optionalDependencies,
+    ].flatMap((field) => Object.keys(field ?? {})),
+  )
+}
+
 function typesPackageName(name: string) {
   return `@types/${name.replace(/^@/, '').replace('/', '__')}`
 }
@@ -42,14 +54,7 @@ export function undeclaredImportsPlugin({
   /** Packages warned about already, shared by every graph of the build. */
   reported: Set<string>
 }): Plugin {
-  const declared = new Set(
-    [
-      pkg.dependencies,
-      pkg.peerDependencies,
-      pkg.peerDependenciesMeta,
-      pkg.optionalDependencies,
-    ].flatMap((field) => Object.keys(field ?? {})),
-  )
+  const declared = declaredPackages(pkg)
 
   function isDeclared(specifier: string, name: string) {
     return (

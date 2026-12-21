@@ -349,6 +349,18 @@ import { theme } from '@/theme'`}</CodeBlock>
             <CodeBlock>{`import './style.css'
 
 export const Foo = () => <div className="foo">foo</div>`}</CodeBlock>
+            <p>
+              To publish a stylesheet that users import themselves, add it to{' '}
+              <code>exports</code>. It is built from the file of the same name
+              in <code>src</code>, with local <code>@import</code>s inlined.
+            </p>
+            <CodeBlock>{`{
+  "exports": {
+    ".": "./dist/index.js",
+    "./style.css": "./dist/style.css"
+  },
+  "sideEffects": ["**/*.css"]
+}`}</CodeBlock>
           </>
         ),
       },
