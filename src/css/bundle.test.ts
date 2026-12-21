@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { bundleCss, minifyCss } from './bundle'
+import { bundleCss } from './bundle'
 
 let dir: string | undefined
 afterEach(() => {
@@ -95,22 +95,12 @@ describe('bundleCss', () => {
   })
 })
 
-describe('minifyCss', () => {
-  it('keeps modern syntax', () => {
-    expect(
-      minifyCss(`/* drop */ /*! keep */
-@theme { --x: oklch(0.7 0.1 200); }
-.a {
-  color: red;
-  &:hover , .b & { width: calc(100% - (2 * 1px)); }
-}
-@container (width > 400px) { .c :is(.d) + .e { content: "a  ;  b"; } }`),
-    ).toBe(
-      '/*! keep */ @theme{--x: oklch(0.7 0.1 200)}.a{color: red;&:hover,.b &{width: calc(100% - (2 * 1px))}}@container (width > 400px){.c :is(.d) + .e{content: "a  ;  b"}}',
-    )
+it('finds the urls of real assets only', () => {
+  const css = bundle({
+    'index.css': String.raw`.a\"b { background: url(./x.png), URL( './x.png' ), url(a\ b.png); content: "url(./x.png)" } /* url(./x.png) */`,
+    'x.png': '',
+    'a b.png': '',
   })
-
-  it('does not turn a comment into a descendant selector', () => {
-    expect(minifyCss('.a/* x */.b { }')).toBe('.a/**/.b{}')
-  })
+  expect(css.match(/\0bunchee-asset:/g)).toHaveLength(3)
+  expect(css).toContain('content: "url(./x.png)" } /* url(./x.png) */')
 })
