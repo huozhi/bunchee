@@ -17,6 +17,8 @@ import { nodeResolve } from '@rollup/plugin-node-resolve'
 import replace from '@rollup/plugin-replace'
 import preserveDirectives from 'rollup-preserve-directives'
 import { esmShim } from '../plugins/esm-shim'
+import { createPackageResolver } from '../css/resolve'
+import { logger } from '../logger'
 import { inlineCss } from '../plugins/inline-css'
 import { rawContent } from '../plugins/raw-plugin'
 import { aliasEntries, getAliasFormat } from '../plugins/alias-plugin'
@@ -251,6 +253,13 @@ export async function buildInputConfig(
             cwd,
             packageName: pkg.name,
             packageVersion: pkg.version,
+            resolvePackage: createPackageResolver({
+              cwd,
+              pkg,
+              // No bundler reads CSS inside JavaScript, so nothing is left to it.
+              external: null,
+              warn: (message) => logger.warn(message),
+            }),
             exclude: /node_modules/,
           }),
           rawContent({ exclude: /node_modules/ }),

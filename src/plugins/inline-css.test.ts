@@ -35,7 +35,7 @@ test.each([false, true])(
           const containsCss = '/style.css' in chunk.modules
           expect(chunk.code.includes('function __insertCSS')).toBe(containsCss)
           if (containsCss) {
-            expect(chunk.code).toContain('__insertCSS("body{color:red}")')
+            expect(chunk.code).toContain('__insertCSS("body{color: red}")')
             helperCount++
           }
         }

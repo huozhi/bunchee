@@ -57,6 +57,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@csstools/css-tokenizer": "^4.0.3",
     "@rollup/plugin-commonjs": "^29.0.3",
     "@rollup/plugin-json": "^6.1.0",
     "@rollup/plugin-node-resolve": "^16.0.3",
@@ -65,7 +66,6 @@
     "@rollup/pluginutils": "^5.4.0",
     "@swc/core": "^1.16.18",
     "@swc/helpers": "^0.5.23",
-    "clean-css": "^5.3.3",
     "magic-string": "^0.30.17",
     "nanospinner": "^1.2.2",
     "picomatch": "^4.0.7",
@@ -87,7 +87,6 @@
   "devDependencies": {
     "@huozhi/testing-package": "1.0.0",
     "@swc/types": "^0.1.28",
-    "@types/clean-css": "^4.2.11",
     "@types/node": "^22.20.8",
     "@types/picomatch": "^3.0.1",
     "@types/react": "^19.2.14",

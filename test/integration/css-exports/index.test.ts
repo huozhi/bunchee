@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from '../../testing-utils'
 
-const pkg = (exports: object, fields: object = {}) => ({
+const pkg = (exports: object | string, fields: object = {}) => ({
   name: 'css-exports',
   type: 'module',
   exports,
@@ -76,7 +76,9 @@ describe('integration css-exports', () => {
     })
     const { code, stderr } = await fx.build()
     expect(code).toBe(0)
-    expect(stderr).toContain('"missing-css" is imported by src/style.css')
+    expect(stderr).toContain(
+      'Could not find a CSS file for "missing-css", imported by src/style.css',
+    )
     expect(stderr).not.toContain('"tailwindcss"')
     expect(fx.read('dist/style.css')).toBe(
       `@import "tailwindcss";\n@import "missing-css";\n.reset {}\n@theme { --color-x: red }\n`,
@@ -106,6 +108,25 @@ describe('integration css-exports', () => {
     }).build()
     expect(code).toBe(1)
     expect(stderr).toContain('Could not resolve "./nope.css"')
+  })
+
+  it('should keep modern CSS and inline imports in JavaScript', async () => {
+    const fx = fixture({
+      'package.json': pkg('./dist/index.js', {
+        dependencies: { 'dep-css': '*' },
+      }),
+      'node_modules/dep-css/package.json': { name: 'dep-css' },
+      'node_modules/dep-css/a.css': `.dep {}`,
+      'src/index.js': `import './style.css'\nexport const a = 1`,
+      'src/style.css': `@import './base.css';\n@import 'dep-css/a.css';\n.a { &:hover { color: red } }\n@container (width > 1px) { .a { color: blue } }`,
+      'src/base.css': `.base { background: url(./x.png) }`,
+    })
+    const { code, stderr } = await fx.build()
+    expect(code).toBe(0)
+    expect(stderr).toBe('')
+    expect(fx.read('dist/index.js')).toContain(
+      '.base{background: url(./x.png)}.dep{}.a{&:hover{color: red}}@container (width > 1px){.a{color: blue}}',
+    )
   })
 
   it('should build CSS exports with --unbundle', async () => {

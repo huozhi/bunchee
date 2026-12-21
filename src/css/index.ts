@@ -1,18 +1,14 @@
 import { createHash } from 'crypto'
 import { readFileSync } from 'fs'
-import { createRequire } from 'module'
 import path from 'path'
 import type { Plugin } from 'rollup'
 import { commonRootDir } from '../lib/common-root'
 import { logger } from '../logger'
-import {
-  declaredPackages,
-  getPackageName,
-} from '../plugins/undeclared-imports-plugin'
 import type { BuildContext, BundleConfig, MergedRollupConfig } from '../types'
 import { normalizePath } from '../utils'
-import { bundleCss, minifyCss, replaceAssets } from './bundle'
-import { isCssFile } from './exports'
+import { bundleCss, replaceAssets } from './bundle'
+import { minifyCss } from './minify'
+import { createPackageResolver } from './resolve'
 
 /**
  * The CSS files among the exports, as one more rollup build: that gives them
@@ -50,7 +46,6 @@ function cssExportsPlugin(
   { cwd, pkg, cssExports, pluginContext }: BuildContext,
 ): Plugin {
   const bundled = new Map<string, string>()
-  const declared = declaredPackages(pkg)
   const warned = new Set<string>()
   const displayPath = (file: string) => normalizePath(path.relative(cwd, file))
 
@@ -60,23 +55,7 @@ function cssExportsPlugin(
     logger.warn(message)
   }
 
-  /** The same rule as for JavaScript: dependencies stay imports. */
-  function resolvePackage(specifier: string, importer: string) {
-    const name = getPackageName(specifier)
-    const isExternal =
-      external !== null &&
-      name !== undefined &&
-      (declared.has(name) || Boolean(external?.includes(name)))
-    if (isExternal) return undefined
-    try {
-      const file = createRequire(importer).resolve(specifier)
-      if (isCssFile(file)) return file
-    } catch {}
-    warn(
-      `"${specifier}" is imported by ${displayPath(importer)}, but is neither a CSS file bunchee can find nor declared in package.json. The @import is left in the output.`,
-    )
-    return undefined
-  }
+  const resolvePackage = createPackageResolver({ cwd, pkg, external, warn })
 
   return {
     name: 'css-exports',

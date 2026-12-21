@@ -28,7 +28,7 @@ function __insertCSS(code, id) {
   ;style.styleSheet ? (style.styleSheet.cssText = code) : style.appendChild(document.createTextNode(code))
 }
 
-__insertCSS(".foo{transform-origin:center}");
+__insertCSS(".foo{transform-origin: center}");
 
 function Foo() {
     return /*#__PURE__*/ React.createElement("p", {

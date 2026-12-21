@@ -1,8 +1,10 @@
 import type { Plugin } from 'rollup'
 import { createHash } from 'node:crypto'
 import { relative, sep } from 'node:path'
-import CleanCSS from 'clean-css'
 import { type FilterPattern, createFilter } from '@rollup/pluginutils'
+import { bundleCss, type CssBundleOptions } from '../css/bundle'
+import { minifyCss } from '../css/minify'
+import { logger } from '../logger'
 
 const helpers = {
   cssImport: {
@@ -64,15 +66,12 @@ export default sheet`
 /** @internal Exposed for tests. */
 export const insertCssHelper = helpers.cssImport.global
 
-const cleanCssInstance = new CleanCSS({})
-function minify(code: string) {
-  return cleanCssInstance.minify(code).styles
-}
-
 export function inlineCss(options: {
   cwd?: string
   packageName?: string
   packageVersion?: string
+  /** Finds the CSS of an `@import` of a package. */
+  resolvePackage?: CssBundleOptions['resolvePackage']
   skip?: boolean
   exclude?: FilterPattern
 }): Plugin {
@@ -87,7 +86,20 @@ export function inlineCss(options: {
       handler(code, id) {
         if (!filter(id)) return
         if (options.skip) return ''
-        const cssCode = minify(code)
+        const cssCode = minifyCss(
+          bundleCss(
+            id,
+            {
+              resolvePackage: options.resolvePackage ?? (() => undefined),
+              onFile: (file) => {
+                if (file !== id) this.addWatchFile(file)
+              },
+              warn: (message) => logger.warn(message),
+              keepUrls: true,
+            },
+            code,
+          ),
+        )
         // Without a package identity, independent builds can have the same
         // relative path and CSS. Preserve insertion order in that case.
         const styleId =

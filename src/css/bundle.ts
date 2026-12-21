@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'fs'
 import path from 'path'
+import { tokenize } from '@csstools/css-tokenizer'
 
 /** Skipped over when looking for something else: comments and strings. */
 const COMMENT = String.raw`\/\*[\s\S]*?(?:\*\/|$)`
@@ -13,7 +14,6 @@ const IMPORT = new RegExp(
   String.raw`@import\s*(${URL}|${STRING})((?:${STRING}|${COMMENT}|[^;"'])*?)\s*(?:;|$)`,
   'iy',
 )
-const URLS = new RegExp(`${COMMENT}|${STRING}|(?<![\\w-])${URL}`, 'gi')
 
 /** Stands for the file at an absolute path, until its output name is known. */
 const ASSET_MARK = '\0bunchee-asset:'
@@ -40,6 +40,8 @@ export type CssBundleOptions = {
   /** Called for every file read, and every asset used. */
   onFile(file: string): void
   warn(message: string): void
+  /** Leave relative `url()`s as written, for output that has no place for files. */
+  keepUrls?: boolean
 }
 
 const isRemote = (url: string) => /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(url)
@@ -122,19 +124,42 @@ function wrapInConditions(css: string, conditions: string): string {
 
 /** Points relative `url()`s at the files themselves, wherever the CSS ends up. */
 function markAssets(css: string, file: string, options: CssBundleOptions) {
-  return css.replace(URLS, (token) => {
-    if (!/^url\(/i.test(token)) return token
-    const url = urlOf(token)
-    if (!url || /^[#/]/.test(url) || isRemote(url)) return token
+  const tokens = tokenize({ css })
+  let output = ''
+  for (let index = 0; index < tokens.length; index++) {
+    const [type, text, , , data] = tokens[index]
+    if (type === 'url-token') {
+      output += markAsset(text, (data as { value: string }).value)
+      continue
+    }
+    if (type === 'function-token' && text.toLowerCase() === 'url(') {
+      // url( "file" ), with optional whitespace.
+      let end = index + 1
+      if (tokens[end]?.[0] === 'whitespace-token') end++
+      const string = tokens[end++]
+      if (tokens[end]?.[0] === 'whitespace-token') end++
+      if (string?.[0] === 'string-token' && tokens[end]?.[1] === ')') {
+        const written = tokens.slice(index, end + 1).map((token) => token[1])
+        output += markAsset(written.join(''), string[4].value)
+        index = end
+        continue
+      }
+    }
+    output += text
+  }
+  return output
+
+  function markAsset(written: string, url: string): string {
+    if (!url || /^[#/]/.test(url) || isRemote(url)) return written
     const [, name, suffix] = /^([^?#]*)(.*)$/s.exec(url)!
     const asset = path.resolve(path.dirname(file), name)
     if (!isFile(asset)) {
       options.warn(`"${url}" in ${file} does not exist, and is left as written`)
-      return token
+      return written
     }
     options.onFile(asset)
     return `url("${ASSET_MARK}${asset}\0${suffix}")`
-  })
+  }
 }
 
 /**
@@ -142,10 +167,14 @@ function markAssets(css: string, file: string, options: CssBundleOptions) {
  * The rules themselves are left as written: no syntax is parsed that a newer
  * CSS feature, or a tool like Tailwind, could give another meaning.
  */
-export function bundleCss(entry: string, options: CssBundleOptions): string {
-  function collect(file: string, parents: string[]): Piece[] {
+export function bundleCss(
+  entry: string,
+  options: CssBundleOptions,
+  source = readFileSync(entry, 'utf-8'),
+): string {
+  function collect(file: string, parents: string[], css: string): Piece[] {
     options.onFile(file)
-    const { rules, body } = parseHead(readFileSync(file, 'utf-8'))
+    const { rules, body } = parseHead(css)
     const pieces: Piece[] = []
     for (const rule of rules) {
       if ('layers' in rule) {
@@ -161,7 +190,11 @@ export function bundleCss(entry: string, options: CssBundleOptions): string {
       }
       // An import cycle ends where it started, as in browsers.
       if (imported === file || parents.includes(imported)) continue
-      const children = collect(imported, [...parents, file])
+      const children = collect(
+        imported,
+        [...parents, file],
+        readFileSync(imported, 'utf-8'),
+      )
       if (!conditions) {
         pieces.push(...children)
         continue
@@ -177,7 +210,11 @@ export function bundleCss(entry: string, options: CssBundleOptions): string {
         css: wrapInConditions(join(children), conditions),
       })
     }
-    pieces.push({ type: 'body', css: markAssets(body, file, options), file })
+    pieces.push({
+      type: 'body',
+      css: options.keepUrls ? body : markAssets(body, file, options),
+      file,
+    })
     return pieces
   }
 
@@ -191,7 +228,7 @@ export function bundleCss(entry: string, options: CssBundleOptions): string {
     return options.resolvePackage(specifier, importer)
   }
 
-  const pieces = collect(entry, [])
+  const pieces = collect(entry, [], source)
   // Imports are only valid before other rules. Layer statements ahead of one
   // stay ahead of it, as they set the order of the layers.
   const lastImport = pieces.map((piece) => piece.type).lastIndexOf('import')
@@ -223,28 +260,4 @@ function join(pieces: Piece[]): string {
 /** Replaces the assets of bundled CSS with what `rename` gives for each path. */
 export function replaceAssets(css: string, rename: (file: string) => string) {
   return css.replace(ASSETS, (_, file: string) => rename(file))
-}
-
-/**
- * Removes comments and the whitespace that never has a meaning. Nothing is
- * rewritten, so CSS this knows nothing about comes out intact.
- */
-export function minifyCss(css: string): string {
-  // Strings and urls are set aside, as their whitespace counts.
-  const kept: string[] = []
-  return (
-    css
-      .replace(URLS, (token) =>
-        token.startsWith('/*') && !token.startsWith('/*!')
-          ? '\x01'
-          : `\0${kept.push(token) - 1}\0`,
-      )
-      .replace(/[\s\x01]*\s[\s\x01]*/g, ' ')
-      .replace(/[ \x01]*([{};,])[ \x01]*/g, '$1')
-      .replace(/;\}/g, '}')
-      // One that separates two tokens, where a space could mean something else.
-      .replace(/\x01+/g, '/**/')
-      .replace(/\0(\d+)\0/g, (_, index) => kept[index])
-      .trim()
-  )
 }
