@@ -198,6 +198,18 @@ export function buildSourceToBundleMap({
       matchedBundlePath = exportMapEntries.find((item) => {
         return findJsBundlePathCallback(item, specialCondition, isESMPkg)
       })?.bundlePath
+      // A source that is only built for another condition, such as a private
+      // `_util.browser.ts` without a `_util.ts`. Whoever imports it names that
+      // very file, so its output is the right one under any condition.
+      if (!matchedBundlePath) {
+        const otherFormat = format === 'cjs' ? 'import' : 'require'
+        matchedBundlePath = exportMapEntries.find(
+          ({ conditionNames }) =>
+            !conditionNames.has('types') &&
+            !conditionNames.has(otherFormat) &&
+            !hasNoSpecialCondition(conditionNames),
+        )?.bundlePath
+      }
     }
 
     if (matchedBundlePath) {
