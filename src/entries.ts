@@ -1,7 +1,5 @@
-import { existsSync } from 'fs'
 import fsp from 'fs/promises'
 import path, { posix } from 'path'
-import { glob } from 'tinyglobby'
 import {
   getExportTypeFromFile,
   getOutputFormat,
@@ -22,16 +20,14 @@ import {
   resolveSourceFile,
   sourceFilenameToExportFullPath,
 } from './utils'
-import {
-  availableExtensions,
-  BINARY_TAG,
-  SRC,
-  runtimeExportConventions,
-  specialExportConventions,
-  PRIVATE_GLOB_PATTERN,
-  TESTS_GLOB_PATTERN,
-} from './constants'
+import { BINARY_TAG, SRC, specialExportConventions } from './constants'
 import { posixRelativify } from './lib/format'
+import {
+  isPrivateSource,
+  isTestSource,
+  listSourceFiles,
+  type SourceFiles,
+} from './lib/source-files'
 import {
   collectSpecifiers,
   resolveSpecifierToSourceFile,
@@ -330,50 +326,30 @@ export function normalizeExportPath(exportPath: string): string {
   return baseName
 }
 
-export async function collectSourceEntriesByExportPath(
+export function collectSourceEntriesByExportPath(
   sourceFolderPath: string,
+  sourceFiles: SourceFiles,
   originalSubpath: string,
   bins: Map<string, string>,
   exportsEntries: Map<string, Record<string, string>>,
 ) {
   const isBinaryPath = isBinExportPath(originalSubpath)
   const subpath = originalSubpath.replace(BINARY_TAG, 'bin')
-  const absoluteDirPath = path.join(sourceFolderPath, subpath)
-  const dirName = path.dirname(subpath) // Get directory name regardless of file/directory
-  const baseName = path.basename(subpath) // Get base name regardless of file/directory
-  const dirPath = path.join(sourceFolderPath, dirName)
-
-  // Match <name>{,/index}.{<ext>,<runtime>.<ext>}
-  const entryFilesPatterns = [
-    `${baseName}.{${[...availableExtensions].join(',')}}`,
-    `${baseName}.{${[...runtimeExportConventions].join(',')}}.{${[
-      ...availableExtensions,
-    ].join(',')}}`,
-    `${baseName}/index.{${[...availableExtensions].join(',')}}`,
-    `${baseName}/index.{${[...runtimeExportConventions].join(',')}}.{${[
-      ...availableExtensions,
-    ].join(',')}}`,
-  ]
-
-  const entryFiles = await glob(entryFilesPatterns, {
-    cwd: dirPath,
-    ignore: [PRIVATE_GLOB_PATTERN],
-    expandDirectories: false,
-  })
+  // Relative to the directory of the export, as conflicts are reported.
+  const dirName = posix.dirname(posix.normalize(subpath))
+  const entryFiles = sourceFiles
+    .find(subpath)
+    .map((file) => posix.relative(dirName, file))
+    // `./_foo` is not an export for `_foo/index`, a private module.
+    .filter((file) => !/^_[^/]*\//.test(file))
 
   validateEntryFiles(entryFiles)
 
   for (const file of entryFiles) {
-    const ext = path.extname(file).slice(1)
-    if (!availableExtensions.has(ext) || isTestFile(file)) continue
+    if (isTestFile(file)) continue
 
-    const sourceFileAbsolutePath = path.join(dirPath, file)
-    const exportPath = posixRelativify(
-      existsSync(absoluteDirPath) &&
-        (await fsp.stat(absoluteDirPath)).isDirectory()
-        ? subpath
-        : originalSubpath,
-    )
+    const sourceFileAbsolutePath = path.join(sourceFolderPath, dirName, file)
+    const exportPath = posixRelativify(originalSubpath)
 
     if (isBinaryPath) {
       bins.set(normalizeExportPath(originalSubpath), sourceFileAbsolutePath)
@@ -549,6 +525,7 @@ export async function collectSourceEntriesFromExportPaths(
   const exportsEntries = new Map<string, Record<string, string>>()
   /** Output targets synthesized for private shared modules, by export path. */
   const privateExports: ParsedExportsInfo = new Map()
+  const sources = await listSourceFiles(sourceFolderPath)
   let requiredPrivateModuleFormats = ModuleFormat.none
 
   for (const [exportPath, exportInfo] of parsedExportsInfo.entries()) {
@@ -568,16 +545,18 @@ export async function collectSourceEntriesFromExportPaths(
       }
     }
 
-    await collectSourceEntriesByExportPath(
+    collectSourceEntriesByExportPath(
       sourceFolderPath,
+      sources,
       exportPath,
       bins,
       exportsEntries,
     )
 
     for (const specialCondition of specialConditions) {
-      await collectSourceEntriesByExportPath(
+      collectSourceEntriesByExportPath(
         sourceFolderPath,
+        sources,
         exportPath + '.' + specialCondition,
         bins,
         exportsEntries,
@@ -589,25 +568,9 @@ export async function collectSourceEntriesFromExportPaths(
   // Leading underscore: e.g. _utils.ts, _utils/index.ts
   // Segment contains leading underscore: e.g. a/_b/_c.ts, a/b/_c/index.ts
   // Contains special suffix: e.g. _utils.development.ts, _utils/index.development.js
-  const suffixPattern = [...runtimeExportConventions].join(',')
-  const extPattern = [...availableExtensions].join(',')
-  const privatePattern = `**/_*{,/*}{,{.${suffixPattern}}}.{${extPattern}}`
-  const allPrivateFiles = await glob(privatePattern, {
-    cwd: sourceFolderPath,
-    ignore: [TESTS_GLOB_PATTERN],
-    expandDirectories: false,
-  })
-  // Only the ones something imports: see `findReachablePrivateFiles`. Skipped
-  // entirely when the package declares no private modules, which is the common
-  // case and the only reason to list the source files at all.
-  const sourceFiles =
-    allPrivateFiles.length > 0
-      ? await glob(`**/*.{${extPattern}}`, {
-          cwd: sourceFolderPath,
-          ignore: [TESTS_GLOB_PATTERN],
-          expandDirectories: false,
-        })
-      : []
+  const sourceFiles = sources.files.filter((file) => !isTestSource(file))
+  const allPrivateFiles = sourceFiles.filter(isPrivateSource)
+  // Only the ones something imports: see `findReachablePrivateFiles`.
   const reachablePrivateFiles = await findReachablePrivateFiles(
     sourceFolderPath,
     allPrivateFiles,
