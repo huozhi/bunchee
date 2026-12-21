@@ -15,6 +15,7 @@ import {
   BundleJobOptions,
   MergedRollupConfig,
 } from './types'
+import { normalizeError } from './lib/normalize-error'
 import { logger } from './logger'
 import { endProfile, startProfile } from './lib/profile'
 
@@ -95,14 +96,18 @@ export async function createMergedRollupJobs(
     return allConfigs.map((config) => runMergedWatch(config))
   }
 
-  // Sequentially: there are only a handful of graphs and each is large, and
-  // running them concurrently puts every graph in one heap. The compiler
-  // that emits the declarations already runs alongside, in its own process.
-  const results = []
-  for (const config of allConfigs) {
-    results.push(await runMergedBundle(config))
+  try {
+    // Sequentially: there are only a handful of graphs and each is large, and
+    // running them concurrently puts every graph in one heap. The compiler
+    // that emits the declarations already runs alongside, in its own process.
+    const results = []
+    for (const config of allConfigs) {
+      results.push(await runMergedBundle(config))
+    }
+    return results
+  } catch (err: unknown) {
+    throw normalizeError(err)
   }
-  return results
 }
 
 async function runMergedBundle({

@@ -10,8 +10,14 @@ import {
   optimizeConventions,
   BINARY_TAG,
 } from './constants'
+import { logger } from './logger'
 import { posixRelativify } from './lib/format'
 import { baseNameWithoutExtension } from './util/file-path'
+
+export function exit(err: string | Error): never {
+  logger.error(err)
+  throw typeof err === 'string' ? new Error(err) : err
+}
 
 export const formatDuration = (duration: number) =>
   duration >= 1000 ? `${duration / 1000}s` : `${duration}ms`

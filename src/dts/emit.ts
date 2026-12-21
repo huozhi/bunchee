@@ -1,4 +1,4 @@
-import { execFile, type ChildProcess } from 'child_process'
+import { execFile } from 'child_process'
 import {
   existsSync,
   mkdtempSync,
@@ -66,21 +66,7 @@ export function createDeclarationEmitter({
   compilerOptions: Record<string, unknown>
 }): DeclarationEmitter {
   const outDir = mkdtempSync(join(tmpdir(), 'bunchee-dts-'))
-  let compiler: ChildProcess | undefined
-  process.once('exit', () => {
-    // When the build fails early the compiler is still writing to the directory.
-    compiler?.kill('SIGKILL')
-    try {
-      rmSync(outDir, {
-        recursive: true,
-        force: true,
-        maxRetries: 5,
-        retryDelay: 20,
-      })
-    } catch {
-      // Left to the system's temp cleanup, rather than hiding the build's error.
-    }
-  })
+  process.once('exit', () => rmSync(outDir, { recursive: true, force: true }))
   const root = parse(resolve(cwd)).root
   const configPath = join(outDir, 'tsconfig.json')
   const roots = new Set(files)
@@ -128,7 +114,7 @@ export function createDeclarationEmitter({
     const started = startProfile()
     writeConfig()
     return new Promise<void>((resolvePromise, reject) => {
-      compiler = execFile(
+      execFile(
         process.execPath,
         [
           tsc,
