@@ -127,7 +127,7 @@ async function runMergedBundle({
       kind,
       status: 'error',
     })
-    return catchErrorHandler(error)
+    throw error
   }
   endProfile('rollup.graph', graphStarted, {
     inputs,
@@ -202,12 +202,4 @@ function runMergedWatch(config: MergedRollupConfig): RollupWatcher {
     },
   }
   return rollupWatch(watchOptions)
-}
-
-function catchErrorHandler(error: any) {
-  if (!error) return
-  // filter out the rollup plugin error information such as loc/frame/code...
-  const err = new Error(error.message)
-  err.stack = error.stack
-  throw error
 }

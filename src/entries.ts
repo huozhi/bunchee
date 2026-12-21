@@ -3,7 +3,6 @@ import fsp from 'fs/promises'
 import path, { posix } from 'path'
 import { glob } from 'tinyglobby'
 import {
-  getExportTypeFromFile,
   getOutputFormat,
   getSpecialCondition,
   isTypesTarget,
@@ -14,12 +13,10 @@ import { PackageMetadata, type Entries } from './types'
 import { logger } from './logger'
 import { baseNameWithoutExtension, validateEntryFiles } from './util/file-path'
 import {
-  getSourcePathFromExportPath,
   isBinExportPath,
   isESModulePackage,
   isTestFile,
   isTypescriptFile,
-  resolveSourceFile,
   sourceFilenameToExportFullPath,
 } from './utils'
 import {
@@ -179,53 +176,6 @@ export async function collectEntriesFromParsedExports(
   }
 
   return entries
-}
-
-export async function collectBinaries(
-  entries: Entries,
-  pkg: PackageMetadata,
-  cwd: string,
-) {
-  const binaryExports = pkg.bin
-
-  if (binaryExports) {
-    // binDistPaths: [ [ 'bin1', './dist/bin1.js'], [ 'bin2', './dist/bin2.js'] ]
-    const binPairs =
-      typeof binaryExports === 'string'
-        ? [['bin', binaryExports]]
-        : Object.keys(binaryExports).map((key) => [
-            path.join('bin', key),
-            binaryExports[key],
-          ])
-
-    const binTargets = binPairs.reduce(
-      (acc, [binName, binDistPath]) => {
-        acc[binName] = {
-          path: binDistPath,
-          conditions: [getExportTypeFromFile(binDistPath, pkg.type)],
-        }
-        return acc
-      },
-      {} as Record<string, OutputTarget>,
-    )
-
-    for (const [binName] of binPairs) {
-      const source = await getSourcePathFromExportPath(cwd, binName, BINARY_TAG)
-
-      if (!source) {
-        logger.warn(`Cannot find source file for ${binName}`)
-        continue
-      }
-
-      const binEntryPath = await resolveSourceFile(cwd, source)
-      const target = binTargets[binName]
-      entries[binName] = {
-        source: binEntryPath,
-        name: binName,
-        targets: [target],
-      }
-    }
-  }
 }
 
 // ./index -> default

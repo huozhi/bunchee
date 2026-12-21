@@ -34,8 +34,7 @@ function createOutputState({
   /**
    * Also collect every written file that is not an entry chunk, and log them
    * as one summary line per kind under the entry table. For builds whose
-   * output is mostly internal files (unbundle). Collected on this process
-   * only: `mergeSizeStats` carries the entry table, not the summary.
+   * output is mostly internal files (unbundle).
    */
   summarizeInternal?: boolean
 }): {
@@ -47,10 +46,8 @@ function createOutputState({
     sourceFileName: string
     exportPath: string
   }): void
-  getSizeStats(): SizeStats
   getInternalFiles(): InternalFile[]
   log(): void
-  mergeSizeStats(other: SizeStats): void
 } {
   const sizeStats: SizeStats = new Map()
   const uniqFiles = new Set<string>()
@@ -130,23 +127,8 @@ function createOutputState({
       logOutputState(sizeStats)
       if (summarizeInternal) logInternalSummary([...internalFiles.values()])
     },
-    getSizeStats() {
-      return sizeStats
-    },
     getInternalFiles() {
       return [...internalFiles.values()]
-    },
-    mergeSizeStats(other: SizeStats) {
-      for (const [exportPath, fileStates] of other) {
-        const distFilesStats = sizeStats.get(exportPath) || []
-        sizeStats.set(exportPath, distFilesStats)
-        for (const fileState of fileStates) {
-          if (!uniqFiles.has(fileState[0])) {
-            uniqFiles.add(fileState[0])
-            distFilesStats.push(fileState)
-          }
-        }
-      }
     },
   }
 }
@@ -285,4 +267,4 @@ function logOutputState(stats: SizeStats) {
   })
 }
 
-export { logOutputState, createOutputState }
+export { createOutputState }

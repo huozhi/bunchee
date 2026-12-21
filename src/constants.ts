@@ -52,7 +52,6 @@ export const specialExportConventions = new Set([
   ...optimizeConventions,
 ])
 export const availableESExtensionsRegex = /\.(m|c)?[jt]sx?$/
-export const dtsExtensionRegex = /\.d\.(m|c)?ts$/
 
 export const SRC = 'src'
 export const DIST = 'dist'

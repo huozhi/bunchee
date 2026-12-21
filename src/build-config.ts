@@ -1,6 +1,4 @@
-import { posix } from 'path'
 import type {
-  Entries,
   BundleConfig,
   ParsedExportCondition,
   bundleEntryOptions,
@@ -15,38 +13,6 @@ import {
 } from './exports'
 import { isESModulePackage } from './utils'
 import { BuildContext } from './types'
-import {
-  getSpecialExportTypeFromComposedExportPath,
-  normalizeExportPath,
-} from './entries'
-
-/**
- * return {
- *   <absolute source path>: <pkg>/<export>
- * }
- */
-export function getReversedAlias({
-  entries,
-  name,
-}: {
-  entries: Entries
-  name: string | undefined
-}) {
-  const alias: Record<string, string> = {}
-  for (const [entryExportPath, exportCondition] of Object.entries(entries)) {
-    const normalizedExportPath = normalizeExportPath(entryExportPath)
-    // entryExportPath format: ./index, ./shared, etc.
-    const specialExportType =
-      getSpecialExportTypeFromComposedExportPath(entryExportPath)
-    if (specialExportType === 'default') {
-      alias[exportCondition.source] = posix.join(
-        name || '',
-        normalizedExportPath,
-      )
-    }
-  }
-  return alias
-}
 
 /**
  * Every output file a single entry produces, as `{ file, format, target }`.

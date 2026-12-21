@@ -52,15 +52,6 @@ function __insertCSS(code, id) {
       return `__insertCSS(${JSON.stringify(code)}${id ? `, ${JSON.stringify(id)}` : ''});`
     },
   },
-  cssAssertionImport: {
-    global: '',
-    create(code: string) {
-      return `\
-const sheet = new CSSStyleSheet()
-sheet.replaceSync(${JSON.stringify(code)})
-export default sheet`
-    },
-  },
 } as const
 
 /** @internal Exposed for tests. */

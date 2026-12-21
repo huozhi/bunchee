@@ -24,7 +24,7 @@ test('JS graphs leave declaration plugin initialization to the DTS graph', async
     browserslistConfig: undefined,
     pluginContext: {
       outputState: createOutputState({ entries }),
-      moduleDirectiveLayerMap: new Map(),
+      undeclaredImports: new Set(),
     },
   }
 
