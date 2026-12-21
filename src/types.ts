@@ -1,6 +1,6 @@
 import type { BuildMode } from './build-modes/types'
 import type { OutputTarget } from './exports'
-import type { JscTarget } from '@swc/types'
+import type { JscTarget } from '@swc/core'
 import type { InputOptions, OutputOptions, Plugin } from 'rollup'
 import type { OutputState } from './plugins/output-state-plugin'
 import type { TypescriptOptions } from './typescript'
@@ -92,6 +92,7 @@ type PackageMetadata = {
   files?: string[]
   type?: 'commonjs' | 'module'
   dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
   optionalDependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
   peerDependenciesMeta?: Record<string, Record<string, string>>
@@ -173,6 +174,8 @@ type BuildContext = {
   pluginContext: {
     outputState: OutputState
     moduleDirectiveLayerMap: Map<string, Set<[string, string]>>
+    /** Undeclared packages already warned about, once per build. */
+    undeclaredImports: Set<string>
     /**
      * One declaration plugin per package build: every declaration graph reads
      * from the same compiler run.
