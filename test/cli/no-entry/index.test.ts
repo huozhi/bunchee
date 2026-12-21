@@ -4,12 +4,10 @@ import { bunchee } from '../../testing-utils'
 test(`cli no-entry should work properly`, async () => {
   const out = await bunchee.run(__dirname)
   expect(
-    // The "src" directory does not contain any entry files.
+    // Says which file is missing.
     // For proper usage, please refer to the following link:
     // https://github.com/huozhi/bunchee#usage
-    out.stderr.includes(
-      'The "src" directory does not contain any entry files.',
-    ),
+    out.stderr.includes('"."  expected src/index.js'),
   ).toBe(true)
   expect(out.code).toBe(0)
 })

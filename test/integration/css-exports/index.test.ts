@@ -97,7 +97,7 @@ describe('integration css-exports', () => {
       'src/style.css': `.a {}`,
     }).build()
     expect(code).toBe(0)
-    expect(stderr).toContain('missing source files:\n⨯ ./nope.css')
+    expect(stderr).toContain('"./nope.css"  expected src/nope.css')
     expect(stderr).toContain('"sideEffects" in package.json lets bundlers drop')
   })
 
