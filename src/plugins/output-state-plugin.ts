@@ -40,6 +40,13 @@ function createOutputState({
   summarizeInternal?: boolean
 }): {
   plugin(cwd: string): Plugin
+  /** Adds a file to the table that is not a rollup entry chunk. */
+  addFile(file: {
+    fileName: string
+    size: number
+    sourceFileName: string
+    exportPath: string
+  }): void
   getSizeStats(): SizeStats
   getInternalFiles(): InternalFile[]
   log(): void
@@ -79,6 +86,7 @@ function createOutputState({
   })
 
   return {
+    addFile: addSize,
     plugin: (cwd: string) => {
       return {
         name: 'collect-sizes',

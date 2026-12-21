@@ -91,6 +91,8 @@ function sourceFileToSubpath(sourceFile: string): string | undefined {
 export async function expandWildcardPattern(
   wildcardPattern: string,
   cwd: string,
+  /** Match CSS sources, `./themes/*.css` or `./themes/*`, instead of modules. */
+  css = false,
 ): Promise<Map<string, string>> {
   const expanded = new Map<string, string>()
   const sourceDir = path.join(cwd, SRC)
@@ -113,7 +115,7 @@ export async function expandWildcardPattern(
   const prefix = cleanPattern.slice(0, starIndex)
   const suffix = cleanPattern.slice(starIndex + 1).replace(/\*/g, '')
 
-  const extPattern = `{${[...availableExtensions].join(',')}}`
+  const extPattern = css ? 'css' : `{${[...availableExtensions].join(',')}}`
   // Narrow the search to the static directory part of the prefix, so
   // `./features/*` only walks `src/features`. A prefix without a directory part
   // (`./feat-*`, `./*/utils`) can match anywhere, so it needs the whole tree.
@@ -136,7 +138,12 @@ export async function expandWildcardPattern(
   }
 
   for (const match of matches) {
-    const subpath = sourceFileToSubpath(match)
+    // A CSS export is usually written with its extension, which is then part of
+    // the subpath.
+    const subpath =
+      css && suffix.endsWith('.css')
+        ? normalizePath(match)
+        : sourceFileToSubpath(match)
     if (
       !subpath ||
       !subpath.startsWith(prefix) ||

@@ -27,6 +27,8 @@ import {
   writeDefaultTsconfig,
 } from './typescript'
 import { collectEntriesFromParsedExports } from './entries'
+import { takeCssExports } from './css/exports'
+import { dropsCssImports } from './css'
 import { createMergedRollupJobs } from './rollup-job'
 import type { RollupWatcher } from 'rollup'
 import { logger } from './logger'
@@ -162,6 +164,15 @@ async function bundle(
     }
   }
 
+  const { cssExports, missing: missingCss } = mainExportPath
+    ? { cssExports: [], missing: [] }
+    : takeCssExports(parsedExportsInfo, cwd)
+  if (cssExports.length && dropsCssImports(pkg.sideEffects)) {
+    logger.warn(
+      '"sideEffects" in package.json lets bundlers drop imports of your CSS exports. Set it to ["**/*.css"], along with any other file that has side effects.',
+    )
+  }
+
   const entriesStarted = startProfile()
   const collectedEntries: Entries = mainExportPath
     ? // Private shared modules are not entries here either: they would be
@@ -185,9 +196,9 @@ async function bundle(
   })
 
   // Collect and log missing entries for defined exports
-  const missingEntries = [...parsedExportsInfo.keys()].filter(
-    (key) => !entries[key] && key !== './package.json',
-  )
+  const missingEntries = [...parsedExportsInfo.keys()]
+    .filter((key) => !entries[key] && key !== './package.json')
+    .concat(missingCss)
   if (missingEntries.length > 0) {
     logger.warn(
       `The following exports are defined in package.json but missing source files:\n${missingEntries
@@ -227,6 +238,7 @@ async function bundle(
     mode,
     cleanOutputDir: createOutputCleaner(cwd),
     entries,
+    cssExports,
     pkg,
     cwd,
     tsOptions: defaultTsOptions,

@@ -190,6 +190,9 @@ import styles from './styles.css?raw'   // CSS as string
 - `.wasm`: a function that returns a promise for the compiled module, or the instance if you pass imports
 - `.node`: the addon; its binary is copied next to the output
 
+## CSS Exports
+A CSS file in `exports` is built from the file of the same name in `src`: `"./style.css": "./dist/style.css"` from `src/style.css`, and `"./themes/*.css": "./dist/themes/*.css"` from `src/themes/`. Local `@import`s are inlined, those of declared dependencies stay, and files in relative `url()`s are copied next to the output. Set `"sideEffects": ["**/*.css"]` so bundlers keep the import. Do not also import the same file from JavaScript, which bundles it there too.
+
 ## Server Components
 
 bunchee supports building React Server Components and Server Actions with directives like `"use client"` or `"use server"`. It automatically generates separate chunks for server or client boundaries, preserving the directives properly. When integrated with frameworks like Next.js, it correctly handles the boundaries with split chunks.

@@ -1,5 +1,6 @@
 import type { BuildMode } from './build-modes/types'
 import type { OutputTarget } from './exports'
+import type { CssExport } from './css/exports'
 import type { JscTarget } from '@swc/core'
 import type { InputOptions, OutputOptions, Plugin } from 'rollup'
 import type { OutputState } from './plugins/output-state-plugin'
@@ -166,6 +167,8 @@ type BuildContext = {
   mode: BuildMode
   cleanOutputDir: (output: OutputOptions) => Promise<void>
   entries: Entries
+  /** Exports that are CSS files, which are not part of `entries`. */
+  cssExports: CssExport[]
   pkg: PackageMetadata
   cwd: string
   tsOptions: TypescriptOptions
