@@ -29,8 +29,9 @@ function watch(fx: Fixture, command: string) {
 }
 
 /**
- * Waits for `check`. `retry` runs every two seconds until then, as an edit made
- * before the watcher has started watching the file is missed.
+ * Waits for `check`. `retry` runs until then, as an edit made before the watcher
+ * has started watching the file is missed. It runs less and less often: each
+ * edit starts a new build, and the command only runs once builds have finished.
  */
 async function waitFor(
   check: () => boolean,
@@ -38,12 +39,14 @@ async function waitFor(
   retry?: () => void,
 ) {
   const deadline = Date.now() + 30_000
-  let nextRetry = Date.now() + 2_000
+  let retryDelay = 2_000
+  let nextRetry = Date.now() + retryDelay
   while (!check()) {
     if (Date.now() > deadline) throw new Error(`Timed out:\n${output()}`)
     if (retry && Date.now() >= nextRetry) {
       retry()
-      nextRetry = Date.now() + 2_000
+      retryDelay *= 2
+      nextRetry = Date.now() + retryDelay
     }
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
