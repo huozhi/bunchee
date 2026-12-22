@@ -194,17 +194,7 @@ export async function prepare(
   const { bins, exportsEntries } = await collectSourceEntries(sourceFolder)
   const tsConfigPath = path.join(cwd, 'tsconfig.json')
 
-  const exportsSourceFiles = [...exportsEntries.values()].reduce(
-    (acc, sourceFiles) => {
-      Object.values(sourceFiles).forEach((sourceFile) => acc.add(sourceFile))
-      return acc
-    },
-    new Set<string>(),
-  )
-  const allSourceFiles: string[] = [
-    ...exportsSourceFiles,
-    ...bins.values(),
-  ].map((absoluteFilePath) => absoluteFilePath)
+  const allSourceFiles = [...exportsEntries.values(), ...bins.values()]
   const hasTypeScriptFiles = allSourceFiles.some((filename) =>
     isTypescriptFile(filename),
   )
@@ -262,7 +252,7 @@ export async function prepare(
         (exportName) => normalizeBaseNameToExportName(exportName).length,
       ),
     )
-    for (const [exportName, sourceFilesMap] of exportsEntries.entries()) {
+    for (const [exportName, sourceFile] of exportsEntries) {
       const spaces = ' '.repeat(
         Math.max(
           maxLengthOfExportName -
@@ -270,40 +260,36 @@ export async function prepare(
           0,
         ),
       )
-      for (const exportFile of Object.values(sourceFilesMap)) {
-        logger.log(
-          `  ${normalizeBaseNameToExportName(
-            exportName,
-          )}${spaces}: ${path.basename(exportFile)}`,
-        )
-      }
+      logger.log(
+        `  ${normalizeBaseNameToExportName(
+          exportName,
+        )}${spaces}: ${path.basename(sourceFile)}`,
+      )
     }
 
     const pkgExports: Record<string, any> = {}
     const esmOnly = !options?.cjs
-    for (const [exportName, sourceFilesMap] of exportsEntries.entries()) {
-      for (const sourceFile of Object.values(sourceFilesMap)) {
-        const [normalizedExportPath, conditions] = createExportConditionPair(
-          exportName,
-          sourceFile,
-          pkgJson.type,
-          esmOnly,
-        )
-        // When esmOnly is true, conditions is either a string or an object with types/default (no import/require)
-        // When esmOnly is false, conditions is an object with import/require
-        if (
-          esmOnly ||
-          typeof conditions === 'string' ||
-          (typeof conditions === 'object' &&
-            conditions !== null &&
-            !('import' in conditions || 'require' in conditions))
-        ) {
-          pkgExports[normalizedExportPath] = conditions
-        } else {
-          pkgExports[normalizedExportPath] = {
-            ...conditions,
-            ...pkgExports[normalizedExportPath],
-          }
+    for (const [exportName, sourceFile] of exportsEntries) {
+      const [normalizedExportPath, conditions] = createExportConditionPair(
+        exportName,
+        sourceFile,
+        pkgJson.type,
+        esmOnly,
+      )
+      // When esmOnly is true, conditions is either a string or an object with types/default (no import/require)
+      // When esmOnly is false, conditions is an object with import/require
+      if (
+        esmOnly ||
+        typeof conditions === 'string' ||
+        (typeof conditions === 'object' &&
+          conditions !== null &&
+          !('import' in conditions || 'require' in conditions))
+      ) {
+        pkgExports[normalizedExportPath] = conditions
+      } else {
+        pkgExports[normalizedExportPath] = {
+          ...conditions,
+          ...pkgExports[normalizedExportPath],
         }
       }
     }

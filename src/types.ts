@@ -136,7 +136,6 @@ type CliArgs = {
   watch?: boolean
   cwd?: string
   target?: JscTarget
-  help?: boolean
   version?: boolean
   env?: string
   external?: string | null
@@ -156,8 +155,6 @@ type ParsedExportCondition = {
   /** Every output file this entry produces. */
   targets: OutputTarget[]
 }
-
-type ExportPaths = Record<string, FullExportCondition>
 
 type Entries = Record<string, ParsedExportCondition>
 
@@ -193,13 +190,7 @@ type BundleJobOptions = {
   generateTypes: boolean
 }
 
-type bundleEntryOptions = {
-  dts: boolean
-  isFromCli: boolean
-}
-
 export type {
-  ExportPaths,
   ExportType,
   CliArgs,
   BundleConfig,
@@ -214,7 +205,6 @@ export type {
   Entries,
   BuildContext,
   BundleJobOptions,
-  bundleEntryOptions,
   BrowserslistConfig,
   CustomRollupInputOptions,
   Runtime,

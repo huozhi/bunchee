@@ -102,8 +102,8 @@ export function createUnbundleMode(options: BundleConfig): BuildMode {
     },
     createOutputState: (entries) =>
       createOutputState({ entries, summarizeInternal: true }),
-    graphShape: (env, entry, target) => [
-      ...bundledMode.graphShape(env, { ...entry, targets: [target] }, target),
+    graphShape: (env, target) => [
+      ...bundledMode.graphShape(env, target),
       getConditionSuffix(target),
     ],
     oneOutputPerSource: true,

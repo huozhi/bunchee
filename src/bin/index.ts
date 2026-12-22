@@ -25,40 +25,6 @@ const { version } = createRequire(import.meta.url)(
   '../../package.json',
 ) as typeof import('../../package.json')
 
-const helpMessage = `
-Usage: bunchee [options]
-
-Commands:
-prepare                  auto setup package.json for building
-lint                     lint configuration in package.json
-
-Options:
-  -v, --version          output the version number
-  -w, --watch            watch src files changes
-  -m, --minify           compress output. default: false
-  -o, --output <file>    specify output filename
-  -f, --format <format>  type of output (esm, amd, cjs, iife, umd, system), default: esm
-  -h, --help             output usage information
-
-  --external <mod>       specify an external dependency, separate by comma
-  --no-external          bundle all dependencies into the output
-  --no-clean             do not clean dist folder before building, default: false
-  --target <target>      js features target: swc target es versions. default: es2022
-  --runtime <runtime>    build runtime (node, browser). default: browser
-  --env <env>            inlined process env variables, separate by comma. default: NODE_ENV
-  --cwd <cwd>            specify current working directory
-  --sourcemap            enable sourcemap generation
-  --unbundle             emit one output file per source module instead of bundling
-  --no-dts               do not generate types, default: undefined
-  --tsconfig             path to tsconfig file, default: tsconfig.json
-  --dts-bundle           bundle type declaration files, default: false
-  --success <cmd>     run command after build success
-`
-
-function help() {
-  logger.log(helpMessage)
-}
-
 async function lint(cwd: string, failOnIssues = false) {
   // Not package.json detected, skip package linting
   if (!hasPackageJson(cwd)) {
@@ -112,11 +78,6 @@ async function parseCliArgs(argv: string[]) {
       type: 'boolean',
       alias: 'm',
       description: 'compress output',
-    })
-    .option('help', {
-      type: 'boolean',
-      alias: 'h',
-      description: 'output usage information',
     })
     .option('runtime', {
       type: 'string',
@@ -181,6 +142,7 @@ async function parseCliArgs(argv: string[]) {
     )
     .version(version)
     .help('help', 'output usage information')
+    .alias('h', 'help')
     .showHelpOnFail(true)
     .parse()
 
@@ -203,7 +165,6 @@ async function parseCliArgs(argv: string[]) {
     cwd: args['cwd'],
     dts: args['dts'] === false ? false : undefined,
     dtsBundle: args['dts-bundle'],
-    help: args['help'],
     runtime: args['runtime'] as CliArgs['runtime'],
     target: args['target'] as CliArgs['target'],
     // no-external is a boolean flag, turning external to `false`
@@ -355,7 +316,6 @@ async function run(args: CliArgs) {
     logError(error)
   }
 
-  let buildError: any
   bundleConfig._callbacks = {
     onBuildStart,
     onBuildEnd,
@@ -369,21 +329,10 @@ async function run(args: CliArgs) {
   try {
     await bundle(cliEntry, bundleConfig)
   } catch (err: any) {
-    if (err.name === 'NOT_EXISTED') {
-      buildError = {
-        digest: 'bunchee:not-existed',
-        error: err,
-      }
-    }
-
-    if (buildError?.digest === 'bunchee:not-existed') {
-      help()
+    if (watch && initialBuildContext) {
+      logError(err)
     } else {
-      if (watch && initialBuildContext) {
-        logError(err)
-      } else {
-        throw err
-      }
+      throw err
     }
   }
 

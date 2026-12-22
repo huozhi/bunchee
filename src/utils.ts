@@ -2,16 +2,8 @@ import fs from 'fs'
 import fsp from 'fs/promises'
 import path from 'path'
 import { PackageMetadata } from './types'
-import {
-  runtimeExportConventions,
-  availableExtensions,
-  SRC,
-  tsExtensions,
-  optimizeConventions,
-  BINARY_TAG,
-} from './constants'
+import { tsExtensions, BINARY_TAG } from './constants'
 import { posixRelativify } from './lib/format'
-import { baseNameWithoutExtension } from './util/file-path'
 
 export function hasPackageJson(cwd: string) {
   return fileExists(path.resolve(cwd, 'package.json'))
@@ -39,81 +31,6 @@ export function fileExists(filePath: string) {
 }
 
 export const isNotNull = <T>(n: T | false): n is T => Boolean(n)
-
-export function resolveSourceFile(cwd: string, filename: string) {
-  return path.resolve(cwd, SRC, filename)
-}
-
-export function findSourceEntryFile(
-  cwd: string,
-  exportPath: string,
-  exportTypeSuffix: string | null,
-  ext: string,
-): string | undefined {
-  const filename = resolveSourceFile(
-    cwd,
-    `${exportPath}${exportTypeSuffix ? `.${exportTypeSuffix}` : ''}.${ext}`,
-  )
-
-  if (fileExists(filename)) {
-    return filename
-  }
-
-  const subFolderIndexFilename = resolveSourceFile(
-    cwd,
-    `${exportPath}/index${
-      exportTypeSuffix ? `.${exportTypeSuffix}` : ''
-    }.${ext}`,
-  )
-  try {
-    if (fileExists(subFolderIndexFilename)) {
-      return subFolderIndexFilename
-    }
-  } catch {}
-  return undefined
-}
-
-// Map '.' -> './index.[ext]'
-// Map './lite' -> './lite.[ext]'
-// Return undefined if no match or if it's package.json exports
-export async function getSourcePathFromExportPath(
-  cwd: string,
-  exportPath: string,
-  exportType: string,
-): Promise<string | undefined> {
-  for (const ext of availableExtensions) {
-    // ignore package.json
-    if (exportPath === './package.json' || exportPath === '/package.json')
-      return
-    if (exportPath === '.') exportPath = './index'
-
-    // Find convention-based source file for specific export types
-    // $binary represents `pkg.bin`
-    if (runtimeExportConventions.has(exportType) && exportType !== BINARY_TAG) {
-      const filename = await findSourceEntryFile(
-        cwd,
-        exportPath,
-        exportType,
-        ext,
-      )
-      if (filename) return filename
-    }
-    const [, optimizeType] = exportType.split('.')
-    if (optimizeConventions.has(optimizeType)) {
-      const filename = await findSourceEntryFile(
-        cwd,
-        exportPath,
-        optimizeType,
-        ext,
-      )
-      if (filename) return filename
-    }
-
-    const filename = await findSourceEntryFile(cwd, exportPath, null, ext)
-    if (filename) return filename
-  }
-  return
-}
 
 // TODO: add unit test
 // Unlike path.basename, forcedly removing extension
@@ -143,9 +60,6 @@ export const getMainFieldExportType = (pkg: PackageMetadata) => {
       : 'require'
   return mainExportType
 }
-
-export const isTestFile = (filename: string): boolean =>
-  /\.(test|spec)$/.test(baseNameWithoutExtension(filename))
 
 export function joinRelativePath(...segments: string[]) {
   // Normalize to forward slashes for cross-platform compatibility

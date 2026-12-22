@@ -50,12 +50,9 @@ export async function createMergedRollupJobs(
 ) {
   const configStarted = startProfile()
   const { isFromCli, generateTypes } = bundleJobOptions
-  const assetsConfigs = await buildMergedConfigs(options, buildContext, {
-    dts: false,
-    isFromCli,
-  })
+  const assetsConfigs = await buildMergedConfigs(options, buildContext, false)
   const typesConfigs = generateTypes
-    ? await buildMergedConfigs(options, buildContext, { dts: true, isFromCli })
+    ? await buildMergedConfigs(options, buildContext, true)
     : []
   const cssConfig = buildCssConfig(options, buildContext)
   const allConfigs = assetsConfigs.concat(typesConfigs, cssConfig ?? [])

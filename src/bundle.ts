@@ -4,18 +4,12 @@ import type {
   BundleJobOptions,
   Entries,
 } from './types'
-import fsp from 'fs/promises'
 import fs from 'fs'
 import { resolve } from 'path'
-import {
-  fileExists,
-  getPackageMeta,
-  getSourcePathFromExportPath,
-  isBinExportPath,
-  isTypescriptFile,
-} from './utils'
+import { fileExists, getPackageMeta, isTypescriptFile } from './utils'
 import {
   getExportFileTypePath,
+  isTypesTarget,
   parseExports,
   type ParsedExportsInfo,
 } from './exports'
@@ -52,15 +46,8 @@ function assignDefault(
   }
 }
 
-function hasMultiEntryExport(parsedExportsInfo: ParsedExportsInfo): boolean {
-  const exportKeys = [...parsedExportsInfo.keys()].filter(
-    (key) => key !== './package.json' && !isBinExportPath(key),
-  )
-
-  return (
-    exportKeys.length > 0 && exportKeys.every((name) => name.startsWith('.'))
-  )
-}
+const isFile = (file: string) =>
+  fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false
 
 async function bundle(
   cliEntryPath: string,
@@ -85,8 +72,6 @@ async function bundle(
   endProfile('bundle.package', packageStarted, {
     exports: parsedExportsInfo.size,
   })
-  const isMultiEntries = hasMultiEntryExport(parsedExportsInfo)
-  const hasBin = Boolean(pkg.bin)
   // Original input file path, client path might change later. Absolute, as
   // module ids are: the Node.js API can be given a relative path.
   const inputFile = cliEntryPath && resolve(cliEntryPath)
@@ -106,67 +91,42 @@ async function bundle(
     declarationFiles: tsConfig?.declarationFiles,
   }
 
-  // Handle single entry file
-  if (!isMultiEntries) {
-    // Use specified string file path if possible, then fallback to the default behavior entry picking logic
-    // e.g. "exports": "./dist/index.js" -> use "./index.<ext>" as entry
-    cliEntryPath =
-      cliEntryPath ||
-      (await getSourcePathFromExportPath(cwd, '.', 'default')) ||
-      ''
+  // `-o` names the only output, so nothing else in package.json is built.
+  const singleOutput = isFromCli ? options.file : undefined
+  if (singleOutput) {
+    parsedExportsInfo.clear()
+    parsedExportsInfo.set('./index', [
+      { path: singleOutput, conditions: ['default'] },
+      ...(options.dts === false
+        ? []
+        : [
+            {
+              path: getExportFileTypePath(singleOutput),
+              conditions: ['types'],
+            },
+          ]),
+    ])
   }
 
-  // Handle CLI input
-  let mainExportPath: string | undefined
-  let typesEntryPath: string | undefined
-  if (isFromCli) {
-    // with -o option
-    if (options.file) {
-      mainExportPath = options.file
-    }
-
-    if (mainExportPath) {
-      if (options.dts !== false) {
-        typesEntryPath = getExportFileTypePath(mainExportPath)
-      }
-
-      // `-o` names the only output, so nothing else in package.json is built.
-      parsedExportsInfo.clear()
-      parsedExportsInfo.set('./index', [
-        { path: mainExportPath, conditions: ['default'] },
-        ...(typesEntryPath
-          ? [{ path: typesEntryPath, conditions: ['types'] }]
-          : []),
-      ])
-    }
+  // A package that only declares types still gets the JavaScript of the entry
+  // it was asked to build.
+  const mainTargets = parsedExportsInfo.get('./index')
+  if (isFromCli && !pkg.bin && mainTargets?.every(isTypesTarget)) {
+    mainTargets.push({ path: './dist/index.js', conditions: ['default'] })
   }
 
-  const hasSpecifiedEntryFile = cliEntryPath
-    ? fs.existsSync(cliEntryPath) && (await fsp.stat(cliEntryPath)).isFile()
-    : false
-
-  const hasNoEntry = !hasSpecifiedEntryFile && !isMultiEntries && !hasBin
-
-  if (hasNoEntry) {
-    if (cliEntryPath) {
-      const err = new Error(`Entry file "${cliEntryPath}" does not exist`)
-      err.name = 'NOT_EXISTED'
-      return Promise.reject(err)
-    } else {
-      // Check if the project directory exists
-      const hasProjectDir =
-        cwd && fs.existsSync(cwd) && (await fsp.stat(cwd)).isDirectory()
-      // Error if the project directory does not exist
-      if (cwd && !hasProjectDir) {
-        const err = new Error(`Project directory "${cwd}" does not exist`)
-        err.name = 'NOT_EXISTED'
-        return Promise.reject(err)
-      }
-    }
+  const missingPath =
+    inputFile && !isFile(inputFile)
+      ? `Entry file "${cliEntryPath}"`
+      : !fs.existsSync(cwd)
+        ? `Project directory "${cwd}"`
+        : undefined
+  if (missingPath) {
+    throw new Error(`${missingPath} does not exist`)
   }
 
   const declaredExports: ParsedExportsInfo = new Map(parsedExportsInfo)
-  const { cssExports, missing: missingCss } = mainExportPath
+  const { cssExports, missing: missingCss } = singleOutput
     ? { cssExports: [], missing: [] }
     : takeCssExports(parsedExportsInfo, cwd)
   if (cssExports.length && dropsCssImports(pkg.sideEffects)) {
@@ -176,13 +136,13 @@ async function bundle(
   }
 
   const entriesStarted = startProfile()
-  const collectedEntries: Entries = mainExportPath
+  const collectedEntries: Entries = singleOutput
     ? // Private shared modules are not entries here either: they would be
       // written to the same file. They are bundled into it instead.
       {
         './index': {
           source: inputFile,
-          name: '.',
+          name: './index',
           targets: parsedExportsInfo.get('./index')!,
         },
       }
@@ -198,10 +158,11 @@ async function bundle(
   })
 
   // Collect and log missing entries for defined exports
+  const built = new Set(Object.values(entries).map((entry) => entry.name))
   const missingEntries = [...parsedExportsInfo.keys()]
-    .filter((key) => !entries[key] && key !== './package.json')
+    .filter((key) => !built.has(key) && key !== './package.json')
     .concat(missingCss)
-  const missingSources = mainExportPath
+  const missingSources = singleOutput
     ? []
     : await findMissingSources({
         cwd,
