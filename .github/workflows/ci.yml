@@ -7,12 +7,12 @@ on:
     tags:
       - 'v*'
   pull_request:
-  # Runs the release-only jobs on demand, for any branch:
+  # Runs the jobs that pull requests skip on demand, for any branch:
   #   gh workflow run ci.yml --ref <branch> -f suite=windows
   workflow_dispatch:
     inputs:
       suite:
-        description: Release-only jobs to run
+        description: Jobs to run
         type: choice
         default: all
         options:
@@ -100,9 +100,10 @@ jobs:
       - name: Test packed package
         run: pnpm test:package
 
+  # Every TypeScript version, on main and on release tags but not on pull requests.
   install_and_test_compat:
     if: >-
-      startsWith(github.ref, 'refs/tags/') ||
+      github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' &&
       contains(fromJSON('["all", "compat"]'), inputs.suite))
     runs-on: [ubuntu-latest]

@@ -262,7 +262,6 @@ async function bundle(
     browserslistConfig,
     pluginContext: {
       outputState,
-      moduleDirectiveLayerMap: new Map(),
       undeclaredImports: new Set(),
     },
   }

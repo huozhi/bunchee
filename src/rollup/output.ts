@@ -16,11 +16,9 @@ export async function buildOutputConfigs(
 ): Promise<OutputOptions> {
   const { format } = bundleConfig
   const {
-    entries,
     pkg,
     cwd,
     tsOptions: { tsCompilerOptions },
-    pluginContext,
   } = buildContext
   // Add esm mark and interop helper if esm export is detected
   const useEsModuleMark = tsCompilerOptions?.esModuleInterop
@@ -29,9 +27,6 @@ export async function buildOutputConfigs(
   const name = filePathWithoutExtension(absoluteOutputFile)
   // For a types job `bundleConfig.file` is already the declaration path.
   const outputFile: string = absoluteOutputFile
-  const entryFiles = new Set(
-    Object.values(entries).map((entry) => entry.source),
-  )
 
   // By default, respect the original bunchee sourcemap option
   let sourcemap: boolean = !!bundleConfig.sourcemap
@@ -66,11 +61,7 @@ export async function buildOutputConfigs(
     // sometimes two in a row (`mod_asset-12s--5vqDwxI.js`). base36 is
     // alphanumeric, which leaves that single dash as the only one in the name.
     hashCharacters: 'base36',
-    manualChunks: createSplitChunks(
-      pluginContext.moduleDirectiveLayerMap,
-      entryFiles,
-      chunkBaseNames,
-    ),
+    manualChunks: createSplitChunks(chunkBaseNames),
     chunkFileNames(chunk) {
       const isCjsFormat = format === 'cjs'
       const ext = dts

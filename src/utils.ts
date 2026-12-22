@@ -13,9 +13,6 @@ import {
 import { posixRelativify } from './lib/format'
 import { baseNameWithoutExtension } from './util/file-path'
 
-export const formatDuration = (duration: number) =>
-  duration >= 1000 ? `${duration / 1000}s` : `${duration}ms`
-
 export function hasPackageJson(cwd: string) {
   return fileExists(path.resolve(cwd, 'package.json'))
 }
@@ -39,18 +36,6 @@ export function isTypescriptFile(filename: string): boolean {
 
 export function fileExists(filePath: string) {
   return fs.existsSync(filePath)
-}
-
-// . -> pkg name
-// ./lite -> <pkg name>/lite
-export function getExportPath(
-  pkg: PackageMetadata,
-  cwd: string,
-  exportName?: string,
-) {
-  const name = pkg.name || path.basename(cwd)
-  if (exportName === '.' || !exportName) return name
-  return path.join(name, exportName)
 }
 
 export const isNotNull = <T>(n: T | false): n is T => Boolean(n)
@@ -144,17 +129,6 @@ export function filePathWithoutExtension(filePath: string | undefined) {
 
   return filePath
 }
-
-// 'index.server.js' -> 'index'
-export const getFileBasename = (str: string) => str.split('.')[0]
-
-export const nonNullable = <T>(n?: T): n is T => Boolean(n)
-
-export const fileExtension = (file: string | undefined) =>
-  file ? path.extname(file).slice(1) : undefined
-
-export const hasAvailableExtension = (filename: string): boolean =>
-  availableExtensions.has(path.extname(filename).slice(1))
 
 export const hasCjsExtension = (filename: string): boolean =>
   path.extname(filename) === '.cjs'

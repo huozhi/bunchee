@@ -178,7 +178,6 @@ type BuildContext = {
   browserslistConfig: BrowserslistConfig | undefined
   pluginContext: {
     outputState: OutputState
-    moduleDirectiveLayerMap: Map<string, Set<[string, string]>>
     /** Undeclared packages already warned about, once per build. */
     undeclaredImports: Set<string>
     /**
