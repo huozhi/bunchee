@@ -9,178 +9,146 @@ import {
 } from './exports'
 import { PackageMetadata, type Entries } from './types'
 import { logger } from './logger'
-import { baseNameWithoutExtension, validateEntryFiles } from './util/file-path'
+import { baseNameWithoutExtension } from './util/file-path'
 import {
-  isBinExportPath,
   isESModulePackage,
-  isTestFile,
   isTypescriptFile,
   sourceFilenameToExportFullPath,
 } from './utils'
-import { BINARY_TAG, SRC, specialExportConventions } from './constants'
-import { posixRelativify } from './lib/format'
+import {
+  BINARY_TAG,
+  DIST,
+  SRC,
+  dtsExtensionsMap,
+  specialExportConventions,
+} from './constants'
 import {
   isPrivateSource,
   isTestSource,
   listSourceFiles,
-  type SourceFiles,
 } from './lib/source-files'
 import {
   collectSpecifiers,
   resolveSpecifierToSourceFile,
 } from './lib/module-specifiers'
 
+/**
+ * The source of every output package.json declares, and of the private modules
+ * they share.
+ *
+ * An output of a condition, such as `react-server`, is built from the source
+ * with that suffix if there is one, and from the one without it otherwise.
+ */
 export async function collectEntriesFromParsedExports(
   cwd: string,
   parsedExportsInfo: ParsedExportsInfo,
   pkg: PackageMetadata,
-  sourceFile: string | undefined,
+  /** The entry file given on the command line, instead of `src/index`. */
+  cliSource: string | undefined,
 ): Promise<Entries> {
+  const srcDir = path.join(cwd, SRC)
+  const sources = await listSourceFiles(srcDir)
+  const find = (exportPath: string) => {
+    const file = sources.find(exportPath.replace(BINARY_TAG, 'bin'))
+    return file && path.join(srcDir, file)
+  }
+
   const entries: Entries = {}
-  // A CLI entry file only becomes `./index` when package.json actually declares an
-  // output for it. Without `-o` and without a `.` export there's no output path to
-  // build to, so fall through to the export-derived entries below.
-  const mainTargets = parsedExportsInfo.get('./index')
-  const cliEntry =
-    sourceFile && mainTargets?.length
-      ? { source: sourceFile, name: '.', targets: [...mainTargets] }
-      : undefined
-  if (cliEntry) {
-    entries['./index'] = cliEntry
+  const add = (
+    key: string,
+    name: string,
+    source: string,
+    targets: OutputTarget[],
+  ) => {
+    entries[key] ??= { source, name, targets: [] }
+    entries[key].source = source
+    entries[key].targets.push(...targets)
   }
 
-  // Find source files
-  const { bins, exportsEntries, privateExports } =
-    await collectSourceEntriesFromExportPaths(
-      path.join(cwd, SRC),
-      parsedExportsInfo,
-      pkg,
-    )
-  // Declared exports plus the targets synthesized for private shared modules.
-  // A local view: the caller's map is not modified.
-  const exportsInfo: ParsedExportsInfo = new Map(parsedExportsInfo)
-  for (const [exportPath, targets] of privateExports)
-    exportsInfo.set(exportPath, [
-      ...(exportsInfo.get(exportPath) ?? []),
-      ...targets,
-    ])
-
-  // A mapping between each export path and its related special export conditions,
-  // excluding the 'default' export condition.
-  // { './index' => Set('development', 'edge-light') }
-  const pathSpecialConditionsMap: Record<string, Set<string>> = {}
-  for (const [exportPath] of exportsEntries) {
-    const normalizedExportPath = stripSpecialCondition(exportPath)
-    if (!pathSpecialConditionsMap[normalizedExportPath]) {
-      pathSpecialConditionsMap[normalizedExportPath] = new Set()
-    }
-
-    const exportType = getExportTypeFromExportPath(exportPath)
-    if (exportType !== 'default') {
-      pathSpecialConditionsMap[normalizedExportPath].add(exportType)
-    }
-  }
-
-  // Traverse source files and try to match the entries
-  // Find exports from parsed exports info
-  // entryExportPath can be: './index', './index.development', './shared.edge-light', etc.
-  for (const [entryExportPath, sourceFilesMap] of exportsEntries) {
-    // The CLI entry stands in for `src/index` and already has its targets.
-    if (cliEntry && entryExportPath === './index') continue
-    const normalizedExportPath = stripSpecialCondition(entryExportPath)
-
-    const entryExportPathType = getExportTypeFromExportPath(entryExportPath)
-    const outputExports = exportsInfo.get(normalizedExportPath)
-    if (!outputExports) {
-      continue
-    }
-
-    for (const target of outputExports) {
-      // export type can be: default, development, react-server, etc.
-      const matchedExportType = getSpecialCondition(target)
-      const specialSet = pathSpecialConditionsMap[normalizedExportPath]
-      const hasSpecialEntry = specialSet.has(matchedExportType)
-      const sourceFile =
-        sourceFilesMap[matchedExportType] || sourceFilesMap.default
-
-      if (!sourceFile) {
+  for (const [exportPath, targets] of parsedExportsInfo) {
+    for (const target of targets) {
+      const condition = getSpecialCondition(target)
+      const conditionPath = `${exportPath}.${condition}`
+      const conditionSource =
+        condition === 'default' ? undefined : find(conditionPath)
+      if (conditionSource) {
+        add(conditionPath, exportPath, conditionSource, [target])
         continue
       }
-
-      if (!entries[entryExportPath]) {
-        // Create a new entry
-        entries[entryExportPath] = {
-          source: sourceFile,
-          name: normalizedExportPath,
-          targets: [],
-        }
-      } else if (matchedExportType === entryExportPathType) {
-        entries[entryExportPath].source = sourceFile
-      }
-
-      // output exports match
-      if (
-        matchedExportType === entryExportPathType ||
-        (!hasSpecialEntry && matchedExportType !== 'default')
-      ) {
-        // When we dealing with special export conditions, we need to make sure
-        // the outputs won't override the default export output paths.
-        // e.g. We have './index' -> { default: 'index.js', development: 'index.development.js' };
-        // When we generate './index.react-server' -> { 'react-server': 'index.react-server.js' },
-        // Normalize the entryExportPath to './index' first and check if it already exists with output paths.
-        const normalizedEntryExportPath = stripSpecialCondition(entryExportPath)
-        if (
-          // The entry already exists, e.g. normalize './index.react-server' to './index'
-          entries[normalizedEntryExportPath] &&
-          // Is special export condition
-          entryExportPathType !== 'default' &&
-          // The extracted special condition is not the current loop one.
-          entryExportPathType !== matchedExportType
-        ) {
-          continue
-        }
-        entries[entryExportPath].targets.push(target)
-      }
+      const source = (exportPath === './index' && cliSource) || find(exportPath)
+      if (source) add(exportPath, exportPath, source, [target])
     }
   }
 
-  // A condition of the main export with a source file of its own, such as
-  // `src/index.react-server.ts`, is built from that file, not the CLI entry.
-  if (cliEntry) {
-    const claimed = new Set(
-      Object.entries(entries)
-        .filter(([, entry]) => entry !== cliEntry && entry.name === './index')
-        .flatMap(([, entry]) => entry.targets),
+  const formats = new Set(
+    [...parsedExportsInfo.values()]
+      .flat()
+      .filter((target) => !isTypesTarget(target))
+      .map((target) => getOutputFormat(pkg, target)),
+  )
+  const sourceFiles = sources.files.filter((file) => !isTestSource(file))
+  const privateFiles = sourceFiles.filter(isPrivateSource)
+  const reachable = await findReachablePrivateFiles(
+    srcDir,
+    privateFiles,
+    sourceFiles,
+  )
+  if (process.env.DEBUG && reachable.size !== privateFiles.length) {
+    const skipped = privateFiles.filter((file) => !reachable.has(file))
+    logger.log(
+      `Skipping ${skipped.length} private module(s) no export reaches: ${skipped.join(', ')}`,
     )
-    cliEntry.targets = cliEntry.targets.filter((target) => !claimed.has(target))
   }
-
-  // Handling binaries
-  for (const [exportPath, sourceFile] of bins) {
-    const outputExports = exportsInfo.get(exportPath)
-    if (!outputExports) {
-      continue
-    }
-
-    for (const target of outputExports) {
-      entries[exportPath] = {
-        source: sourceFile,
-        name: exportPath,
-        targets: [target],
-      }
-    }
+  for (const file of privateFiles) {
+    if (!reachable.has(file)) continue
+    const exportPath = sourceFilenameToExportFullPath(file)
+    add(
+      exportPath,
+      stripSpecialCondition(exportPath),
+      path.join(srcDir, file),
+      getPrivateTargets(file, pkg, formats),
+    )
   }
-
   return entries
 }
 
-// ./index -> default
-// ./index.development -> development
-// ./index.react-server -> react-server
-function getExportTypeFromExportPath(exportPath: string): string {
-  // Skip the first two segments: `.` and `index`
-  const exportTypes = exportPath.split('.').slice(2)
-  return getExportTypeFromExportTypesArray(exportTypes)
+/** Where a private module is built to: `_utils.ts` -> `./dist/_utils.js`. */
+function getPrivateTargets(
+  file: string,
+  pkg: PackageMetadata,
+  packageFormats: Set<'cjs' | 'esm'>,
+): OutputTarget[] {
+  const isEsmPkg = isESModulePackage(pkg.type)
+  const sourceExt = path.extname(file)
+  const condition = getSpecialExportTypeFromSourcePath(file)
+  const conditions = condition === 'default' ? [] : [condition]
+  const output = `./${posix.join(DIST, file.slice(0, -sourceExt.length))}`
+
+  return (['esm', 'cjs'] as const)
+    .filter((format) => {
+      if (sourceExt === '.cts') return format === 'cjs'
+      if (sourceExt === '.mts') return format === 'esm'
+      return packageFormats.size === 0 || packageFormats.has(format)
+    })
+    .flatMap((format) => {
+      const formatCondition = format === 'esm' ? 'import' : 'require'
+      const ext =
+        (format === 'esm') === isEsmPkg
+          ? 'js'
+          : format === 'esm'
+            ? 'mjs'
+            : 'cjs'
+      const js = {
+        path: `${output}.${ext}`,
+        conditions: [...conditions, formatCondition, 'default'],
+      }
+      if (!isTypescriptFile(file)) return [js]
+      const types = {
+        path: `${output}.${dtsExtensionsMap[ext]}`,
+        conditions: [...conditions, formatCondition, 'types'],
+      }
+      return [types, js]
+    })
 }
 
 export function getSpecialExportTypeFromComposedExportPath(
@@ -195,28 +163,9 @@ export function getSpecialExportTypeFromComposedExportPath(
   return 'default'
 }
 
-export function getSpecialExportTypeFromSourcePath(sourcePath: string): string {
+function getSpecialExportTypeFromSourcePath(sourcePath: string): string {
   const fileBaseName = baseNameWithoutExtension(sourcePath)
   return getSpecialExportTypeFromComposedExportPath(fileBaseName)
-}
-
-const ModuleFormat = {
-  none: 0,
-  esm: 1,
-  cjs: 2,
-  all: 3,
-} as const
-
-function getExportTypeFromExportTypesArray(types: string[]): string {
-  let exportType = 'default'
-  new Set(types).forEach((value) => {
-    if (specialExportConventions.has(value)) {
-      exportType = value
-    } else if (value === 'import' || value === 'require' || value === 'types') {
-      exportType = value
-    }
-  })
-  return exportType
 }
 
 export function getSpecialExportTypeFromConditionNames(
@@ -274,60 +223,6 @@ export function normalizeExportPath(exportPath: string): string {
     return '.'
   }
   return baseName
-}
-
-export function collectSourceEntriesByExportPath(
-  sourceFolderPath: string,
-  sourceFiles: SourceFiles,
-  originalSubpath: string,
-  bins: Map<string, string>,
-  exportsEntries: Map<string, Record<string, string>>,
-) {
-  const isBinaryPath = isBinExportPath(originalSubpath)
-  const subpath = originalSubpath.replace(BINARY_TAG, 'bin')
-  // Relative to the directory of the export, as conflicts are reported.
-  const dirName = posix.dirname(posix.normalize(subpath))
-  const entryFiles = sourceFiles
-    .find(subpath)
-    .map((file) => posix.relative(dirName, file))
-    // `./_foo` is not an export for `_foo/index`, a private module.
-    .filter((file) => !/^_[^/]*\//.test(file))
-
-  validateEntryFiles(entryFiles)
-
-  for (const file of entryFiles) {
-    if (isTestFile(file)) continue
-
-    const sourceFileAbsolutePath = path.join(sourceFolderPath, dirName, file)
-    const exportPath = posixRelativify(originalSubpath)
-
-    if (isBinaryPath) {
-      bins.set(normalizeExportPath(originalSubpath), sourceFileAbsolutePath)
-    } else {
-      // `index.development.ts` carries a condition; `charts.min.ts` does not.
-      const parts = path.basename(file).split('.')
-      const filenameCondition =
-        parts.length > 2 && isConditionSuffix(parts[1]) ? parts[1] : undefined
-      const exportType =
-        filenameCondition ?? getExportTypeFromExportPath(exportPath)
-      const specialExportPath = filenameCondition
-        ? exportPath + '.' + filenameCondition
-        : exportPath // Adjust for direct file matches
-
-      const sourceFilesMap = exportsEntries.get(specialExportPath) || {}
-      sourceFilesMap[exportType] = sourceFileAbsolutePath
-
-      if (specialExportConventions.has(exportType)) {
-        const fallbackExportPath =
-          sourceFilenameToExportFullPath(originalSubpath)
-        const fallbackSourceFilesMap =
-          exportsEntries.get(fallbackExportPath) || {}
-        Object.assign(sourceFilesMap, fallbackSourceFilesMap)
-      }
-
-      exportsEntries.set(specialExportPath, sourceFilesMap)
-    }
-  }
 }
 
 /**
@@ -452,168 +347,4 @@ export async function findReachablePrivateFiles(
     if (referencedGroups.has(group)) kept.add(file)
   }
   return kept
-}
-
-/**
- * exportsEntries {
- *   "./index" => {
- *      "development" => source"
- *      "react-server" => "source"
- *   },
- *  "./index.react-server" => {
- *      "development" => source"
- *      "react-server" => "source"
- *   }
- *  }
- */
-export async function collectSourceEntriesFromExportPaths(
-  sourceFolderPath: string,
-  parsedExportsInfo: ParsedExportsInfo,
-  pkg: PackageMetadata,
-) {
-  const bins = new Map<string, string>()
-  const exportsEntries = new Map<string, Record<string, string>>()
-  /** Output targets synthesized for private shared modules, by export path. */
-  const privateExports: ParsedExportsInfo = new Map()
-  const sources = await listSourceFiles(sourceFolderPath)
-  let requiredPrivateModuleFormats = ModuleFormat.none
-
-  for (const [exportPath, exportInfo] of parsedExportsInfo.entries()) {
-    const specialConditions = new Set<string>()
-    for (const target of exportInfo) {
-      // Collect required private shared module formats while walking export outputs.
-      if (!isTypesTarget(target)) {
-        requiredPrivateModuleFormats |=
-          getOutputFormat(pkg, target) === 'cjs'
-            ? ModuleFormat.cjs
-            : ModuleFormat.esm
-      }
-
-      const specialExportType = getSpecialCondition(target)
-      if (specialExportType !== 'default') {
-        specialConditions.add(specialExportType)
-      }
-    }
-
-    collectSourceEntriesByExportPath(
-      sourceFolderPath,
-      sources,
-      exportPath,
-      bins,
-      exportsEntries,
-    )
-
-    for (const specialCondition of specialConditions) {
-      collectSourceEntriesByExportPath(
-        sourceFolderPath,
-        sources,
-        exportPath + '.' + specialCondition,
-        bins,
-        exportsEntries,
-      )
-    }
-  }
-
-  // Search private shared module files which are not in the parsedExportsInfo, but start with _.
-  // Leading underscore: e.g. _utils.ts, _utils/index.ts
-  // Segment contains leading underscore: e.g. a/_b/_c.ts, a/b/_c/index.ts
-  // Contains special suffix: e.g. _utils.development.ts, _utils/index.development.js
-  const sourceFiles = sources.files.filter((file) => !isTestSource(file))
-  const allPrivateFiles = sourceFiles.filter(isPrivateSource)
-  // Only the ones something imports: see `findReachablePrivateFiles`.
-  const reachablePrivateFiles = await findReachablePrivateFiles(
-    sourceFolderPath,
-    allPrivateFiles,
-    sourceFiles,
-  )
-  const privateFiles = allPrivateFiles.filter((file) =>
-    reachablePrivateFiles.has(file),
-  )
-  if (process.env.DEBUG && privateFiles.length !== allPrivateFiles.length) {
-    const skipped = allPrivateFiles.filter((f) => !reachablePrivateFiles.has(f))
-    logger.log(
-      `Skipping ${skipped.length} private module(s) no export reaches: ${skipped.join(', ')}`,
-    )
-  }
-  const defaultPrivateModuleFormats =
-    requiredPrivateModuleFormats !== ModuleFormat.none
-      ? requiredPrivateModuleFormats
-      : ModuleFormat.all
-
-  for (const file of privateFiles) {
-    const sourceFileAbsolutePath = path.join(sourceFolderPath, file)
-    const exportPath = sourceFilenameToExportFullPath(file)
-    const isEsmPkg = isESModulePackage(pkg.type)
-
-    const specialExportType = getSpecialExportTypeFromSourcePath(file)
-    const normalizedExportPath = stripSpecialCondition(exportPath)
-    const isSpecialExport = specialExportType !== 'default'
-
-    // Special conditions prefix the composed condition, e.g.
-    // `development` + `import` + `types`.
-    const condPrefix = isSpecialExport ? [specialExportType] : []
-    const sourceExt = path.extname(file).slice(1)
-    const formats =
-      sourceExt === 'cts'
-        ? ModuleFormat.cjs
-        : sourceExt === 'mts'
-          ? ModuleFormat.esm
-          : defaultPrivateModuleFormats
-
-    // Map private shared files to the dist directory
-    // e.g. ./_utils.ts -> ./dist/_utils.js
-    const isTs = isTypescriptFile(file)
-    const privateExportInfo: OutputTarget[] = []
-    const distPath = (ext: string) =>
-      posixRelativify(posix.join('./dist', exportPath + ext))
-
-    if (formats === ModuleFormat.esm || formats === ModuleFormat.all) {
-      if (isTs) {
-        privateExportInfo.push({
-          path: distPath(isEsmPkg ? '.d.ts' : '.d.mts'),
-          conditions: [...condPrefix, 'import', 'types'],
-        })
-      }
-      privateExportInfo.push({
-        path: distPath(isEsmPkg ? '.js' : '.mjs'),
-        conditions: [...condPrefix, 'import', 'default'],
-      })
-    }
-
-    if (formats === ModuleFormat.cjs || formats === ModuleFormat.all) {
-      if (isTs) {
-        privateExportInfo.push({
-          path: distPath(isEsmPkg ? '.d.cts' : '.d.ts'),
-          conditions: [...condPrefix, 'require', 'types'],
-        })
-      }
-      privateExportInfo.push({
-        path: distPath(isEsmPkg ? '.cjs' : '.js'),
-        conditions: [...condPrefix, 'require', 'default'],
-      })
-    }
-
-    // Collected separately: the caller's exports map stays as package.json
-    // declares it.
-    privateExports.set(normalizedExportPath, [
-      ...(privateExports.get(normalizedExportPath) ?? []),
-      ...privateExportInfo,
-    ])
-
-    // Insert private shared modules into the entries
-    const entry = exportsEntries.get(exportPath)
-    if (!entry) {
-      exportsEntries.set(exportPath, {
-        [specialExportType]: sourceFileAbsolutePath,
-      })
-    } else {
-      entry[specialExportType] = sourceFileAbsolutePath
-    }
-  }
-
-  return {
-    bins,
-    exportsEntries,
-    privateExports,
-  }
 }

@@ -10,8 +10,8 @@ export const bundledMode: BuildMode = {
   validatePackage() {},
   selectEntries: (entries) => entries,
   createOutputState: (entries) => createOutputState({ entries }),
-  graphShape: (env, entry, target) => [
-    JSON.stringify(getDefinedInlineVariables(env, entry)),
+  graphShape: (env, target) => [
+    JSON.stringify(getDefinedInlineVariables(env, target)),
     getSpecialExportTypeFromConditionNames(new Set(target.conditions)),
   ],
   oneOutputPerSource: false,

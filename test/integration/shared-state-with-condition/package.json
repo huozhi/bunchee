@@ -1,0 +1,11 @@
+{
+  "name": "shared-state-with-condition",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./dist/index.development.js",
+      "default": "./dist/index.js"
+    },
+    "./client": "./dist/client.js"
+  }
+}

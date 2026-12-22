@@ -1,9 +1,5 @@
 import { posix, join, resolve, dirname, extname } from 'path'
-import type {
-  PackageMetadata,
-  ExportCondition,
-  ParsedExportCondition,
-} from './types'
+import type { PackageMetadata, ExportCondition, Entries } from './types'
 import {
   getMainFieldExportType,
   isESModulePackage,
@@ -311,38 +307,38 @@ export function getOutputFormat(
     : 'cjs'
 }
 
-export type ExportOutput = {
-  format: OutputOptions['format']
+/** One file to write, and the source it is built from. */
+export type Output = {
+  /** The export path of its entry, with the condition: `./foo.react-server`. */
+  name: string
+  source: string
   /** Absolute output path */
   file: string
+  format: OutputOptions['format']
   target: OutputTarget
 }
-export function getExportsDistFilesOfCondition(
+
+/** Every file of one kind, JavaScript or declarations, that the entries declare. */
+export function getOutputs(
+  entries: Entries,
   pkg: PackageMetadata,
-  parsedExportCondition: ParsedExportCondition,
   cwd: string,
   dts: boolean,
-): ExportOutput[] {
-  const dist: ExportOutput[] = []
-  const uniqueFiles = new Set<string>()
-  for (const target of parsedExportCondition.targets) {
-    // Types jobs emit declarations, asset jobs emit JS. Never both.
-    if (dts !== isTypesTarget(target)) {
-      continue
-    }
-    const distFile = resolve(cwd, target.path)
-    if (uniqueFiles.has(distFile)) {
-      continue
-    }
-    uniqueFiles.add(distFile)
-    dist.push({
-      format: getOutputFormat(pkg, target),
-      file: distFile,
-      target,
+  /** The format of `-o`, whose file name says nothing about it. */
+  formatOption?: OutputOptions['format'],
+): Output[] {
+  return Object.entries(entries).flatMap(([name, { source, targets }]) => {
+    const files = new Set<string>()
+    return targets.flatMap((target) => {
+      const file = resolve(cwd, target.path)
+      if (isTypesTarget(target) !== dts || files.has(file)) return []
+      files.add(file)
+      const format = dts
+        ? 'esm'
+        : (formatOption ?? getOutputFormat(pkg, target))
+      return [{ name, source, file, format, target }]
     })
-  }
-
-  return dist
+  })
 }
 
 export function getExportFileTypePath(absoluteJsBundlePath: string) {

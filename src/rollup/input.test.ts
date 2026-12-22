@@ -29,24 +29,17 @@ test('JS graphs leave declaration plugin initialization to the DTS graph', async
   }
 
   const inputs = { index: entry.source }
-  await buildInputConfig(
-    entry.source,
-    { dts: false },
-    entry,
-    context,
-    false,
-    inputs,
-  )
+  const output = {
+    name: '.',
+    source: entry.source,
+    file: resolve('dist/index.js'),
+    format: 'esm' as const,
+    target: entry.targets[0],
+  }
+  await buildInputConfig({ dts: false }, output, context, false, inputs)
   expect(context.pluginContext.dtsPlugin).toBeUndefined()
 
-  const config = await buildInputConfig(
-    entry.source,
-    {},
-    entry,
-    context,
-    true,
-    inputs,
-  )
+  const config = await buildInputConfig({}, output, context, true, inputs)
   expect(context.pluginContext.dtsPlugin).toBeDefined()
   expect(config.plugins).toContain(context.pluginContext.dtsPlugin)
 })

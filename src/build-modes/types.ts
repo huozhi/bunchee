@@ -1,10 +1,5 @@
 import type { OutputOptions, Plugin } from 'rollup'
-import type {
-  BuildContext,
-  Entries,
-  ParsedExportCondition,
-  PackageMetadata,
-} from '../types'
+import type { BuildContext, Entries, PackageMetadata } from '../types'
 import type { OutputTarget, ParsedExportsInfo } from '../exports'
 import type { OutputState } from '../plugins/output-state-plugin'
 
@@ -20,11 +15,7 @@ export type BuildMode = {
    */
   selectEntries(entries: Entries, declared: ParsedExportsInfo): Entries
   createOutputState(entries: Entries): OutputState
-  graphShape(
-    env: string[],
-    entry: ParsedExportCondition,
-    target: OutputTarget,
-  ): string[]
+  graphShape(env: string[], target: OutputTarget): string[]
   /** Whether a source may claim at most one output file per merged graph. */
   oneOutputPerSource: boolean
   inputPlugins(

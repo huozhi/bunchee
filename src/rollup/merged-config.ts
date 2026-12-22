@@ -1,26 +1,13 @@
-import { dirname, relative, resolve } from 'path'
+import { dirname, relative } from 'path'
 import type { OutputOptions } from 'rollup'
-import type {
-  BuildContext,
-  BundleConfig,
-  MergedRollupConfig,
-  ParsedExportCondition,
-  bundleEntryOptions,
-} from '../types'
-import type { ExportOutput } from '../exports'
+import type { BuildContext, BundleConfig, MergedRollupConfig } from '../types'
+import { getOutputs, type Output } from '../exports'
 import { buildInputConfig } from './input'
 import { buildOutputConfigs } from './output'
 import { buildSourceToBundleMap, getAliasFormat } from '../plugins/alias-plugin'
-import { getEntryBundleOutputs } from '../build-config'
 import { isESModulePackage, normalizePath } from '../utils'
 import { logger } from '../logger'
 import { commonRootDir } from '../lib/common-root'
-
-type GroupItem = {
-  exportPath: string
-  exportCondition: ParsedExportCondition
-  output: ExportOutput
-}
 
 type Group = {
   /** Debug label; also the map key that collects the group. */
@@ -32,7 +19,7 @@ type Group = {
    * sharing one graph.
    */
   graphKey: string
-  items: GroupItem[]
+  items: Output[]
   /** Absolute output file -> the source that claimed it. */
   claimed: Map<string, string>
   /** Source -> the absolute output file it claimed in this group. */
@@ -64,77 +51,76 @@ function outputExtension(file: string): string {
 export async function buildMergedConfigs(
   bundleConfig: BundleConfig,
   buildContext: BuildContext,
-  bundleEntryOptions: bundleEntryOptions,
+  dts: boolean,
 ): Promise<MergedRollupConfig[]> {
-  const { entries } = buildContext
-  const { dts } = bundleEntryOptions
+  const { entries, pkg, cwd } = buildContext
   const groups = new Map<string, Group>()
-  for (const [exportPath, exportCondition] of Object.entries(entries)) {
-    const outputs = await getEntryBundleOutputs(
-      bundleConfig,
-      exportCondition,
-      buildContext,
-      bundleEntryOptions,
+  /** How often an entry has written a file of the same shape. */
+  const seen = new Map<string, number>()
+  const outputs = getOutputs(
+    entries,
+    pkg,
+    cwd,
+    dts,
+    bundleConfig.file ? bundleConfig.format : undefined,
+  )
+  for (const output of outputs) {
+    const { file, source } = output
+    const graphShape = buildContext.mode.graphShape(
+      bundleConfig.env || [],
+      output.target,
     )
-    const seen = new Map<string, number>()
-    for (const output of outputs) {
-      const graphShape = buildContext.mode.graphShape(
-        bundleConfig.env || [],
-        exportCondition,
-        output.target,
-      )
-      const shape = [
-        dts ? 'dts' : 'js',
-        output.format,
-        outputExtension(output.file),
-        ...graphShape,
-      ].join('|')
-      const occurrence = seen.get(shape) ?? 0
-      seen.set(shape, occurrence + 1)
+    const shape = [
+      dts ? 'dts' : 'js',
+      output.format,
+      outputExtension(file),
+      ...graphShape,
+    ].join('|')
+    const occurrenceKey = `${output.name}|${shape}`
+    const occurrence = seen.get(occurrenceKey) ?? 0
+    seen.set(occurrenceKey, occurrence + 1)
 
-      // Two entries can resolve to the same output file — `./a` picking up the
-      // `workerd` condition and `./a.workerd` both land on `a.workerd.js`.
-      // Built one at a time they overwrite each other; in one graph they are
-      // two inputs, and rollup would keep both by numbering the second.
-      const file = resolve(buildContext.cwd, output.file)
-      let group: Group | undefined
-      for (let attempt = occurrence; ; attempt++) {
-        const key = attempt === 0 ? shape : `${shape}|#${attempt}`
-        const candidate = groups.get(key) ?? {
-          key,
-          graphKey: JSON.stringify([...graphShape, attempt]),
-          items: [],
-          claimed: new Map(),
-          claimedBySource: new Map(),
-        }
-        groups.set(key, candidate)
-        // A mode that names files per module (unbundle) cannot let one source
-        // be the facade of two different files in the same graph.
-        const sourceFile = candidate.claimedBySource.get(exportCondition.source)
-        if (
-          buildContext.mode.oneOutputPerSource &&
-          sourceFile !== undefined &&
-          sourceFile !== file
-        )
-          continue
-        const claimedBy = candidate.claimed.get(file)
-        if (claimedBy === exportCondition.source) {
-          // The same source writing the same file: nothing to add.
-          group = undefined
-          break
-        }
-        if (claimedBy == null) {
-          group = candidate
-          break
-        }
-        // A different source wants this file. Keep them in separate graphs so
-        // the later one still overwrites, exactly as it does today.
+    // Two entries can resolve to the same output file — `./a` picking up the
+    // `workerd` condition and `./a.workerd` both land on `a.workerd.js`.
+    // Built one at a time they overwrite each other; in one graph they are
+    // two inputs, and rollup would keep both by numbering the second.
+    let group: Group | undefined
+    for (let attempt = occurrence; ; attempt++) {
+      const key = attempt === 0 ? shape : `${shape}|#${attempt}`
+      const candidate = groups.get(key) ?? {
+        key,
+        graphKey: JSON.stringify([...graphShape, attempt]),
+        items: [],
+        claimed: new Map(),
+        claimedBySource: new Map(),
       }
-      if (!group) continue
-      group.claimed.set(file, exportCondition.source)
-      group.claimedBySource.set(exportCondition.source, file)
-      group.items.push({ exportPath, exportCondition, output })
+      groups.set(key, candidate)
+      // A mode that names files per module (unbundle) cannot let one source
+      // be the facade of two different files in the same graph.
+      const sourceFile = candidate.claimedBySource.get(source)
+      if (
+        buildContext.mode.oneOutputPerSource &&
+        sourceFile !== undefined &&
+        sourceFile !== file
+      )
+        continue
+      const claimedBy = candidate.claimed.get(file)
+      if (claimedBy === source) {
+        // The same source writing the same file: nothing to add.
+        group = undefined
+        break
+      }
+      if (claimedBy == null) {
+        group = candidate
+        break
+      }
+      // A different source wants this file. Keep them in separate graphs so
+      // the later one still overwrites, exactly as it does today.
     }
+    if (!group) continue
+    group.claimed.set(file, source)
+    group.claimedBySource.set(source, file)
+    group.items.push(output)
   }
 
   if (process.env.DEBUG) {
@@ -155,12 +141,7 @@ export async function buildMergedConfigs(
 /** The input name -> source pairs a group builds, in a comparable form. */
 function inputSignature(group: Group): string {
   return JSON.stringify(
-    group.items
-      .map((item) => [
-        toInputName(item.exportPath),
-        item.exportCondition.source,
-      ])
-      .sort(),
+    group.items.map((item) => [toInputName(item.name), item.source]).sort(),
   )
 }
 
@@ -188,24 +169,19 @@ function coalesceGroups(
 
   const aliasSignature = (group: Group): string => {
     const [representative] = group.items
-    const owned = new Set(
-      group.items.map((item) => item.exportCondition.source),
-    )
+    const owned = new Set(group.items.map((item) => item.source))
     const map = buildSourceToBundleMap({
       entries,
       // The format the plugin will actually be given, which for declarations is
       // decided by the extension rather than by the rollup output format.
       format: getAliasFormat({
         dts,
-        file: representative.output.file,
-        format: representative.output.format,
+        file: representative.file,
+        format: representative.format,
         isESMPkg,
       }),
       isESMPkg,
-      exportCondition: {
-        ...representative.exportCondition,
-        targets: [representative.output.target],
-      },
+      target: representative.target,
       dts,
     })
     // An input of this graph is emitted by rollup as a chunk, so its entry in
@@ -251,31 +227,18 @@ async function buildMergedConfig(
   buildContext: BuildContext,
   dts: boolean,
 ): Promise<MergedRollupConfig> {
-  const { cwd } = buildContext
   const [primary] = graph
 
   const input: Record<string, string> = {}
   for (const item of primary.items) {
-    input[toInputName(item.exportPath)] = item.exportCondition.source
+    input[toInputName(item.name)] = item.source
   }
 
-  // The first entry of the first group stands in for the graph when building the
-  // options shared across it: format, sourcemap, interop, chunk naming.
-  const [representative] = primary.items
-  const representativeCondition: ParsedExportCondition = {
-    ...representative.exportCondition,
-    targets: [representative.output.target],
-  }
-  const representativeBundleConfig: BundleConfig = {
-    ...bundleConfig,
-    file: representative.output.file,
-    format: representative.output.format,
-  }
-
-  const { input: _entryInput, ...inputOptions } = await buildInputConfig(
-    representative.exportCondition.source,
-    representativeBundleConfig,
-    representativeCondition,
+  // The outputs of a group only differ in where they are written, so any of
+  // them can stand in for the group when building its options.
+  const { input: _input, ...inputOptions } = await buildInputConfig(
+    bundleConfig,
+    primary.items[0],
     buildContext,
     dts,
     input,
@@ -283,7 +246,7 @@ async function buildMergedConfig(
 
   const output: OutputOptions[] = []
   for (const group of graph) {
-    const [groupRepresentative] = group.items
+    const [representative] = group.items
     /** input name -> absolute output file */
     const outputFiles = new Map<string, string>()
     /**
@@ -293,22 +256,13 @@ async function buildMergedConfig(
      */
     const outputFilesBySource = new Map<string, string>()
     for (const item of group.items) {
-      const file = resolve(cwd, item.output.file)
-      outputFiles.set(toInputName(item.exportPath), file)
-      outputFilesBySource.set(item.exportCondition.source, file)
+      outputFiles.set(toInputName(item.name), item.file)
+      outputFilesBySource.set(item.source, item.file)
     }
 
-    const groupBundleConfig: BundleConfig = {
-      ...bundleConfig,
-      file: groupRepresentative.output.file,
-      format: groupRepresentative.output.format,
-    }
-    const outputOptions = await buildOutputConfigs(
-      groupBundleConfig,
-      {
-        ...groupRepresentative.exportCondition,
-        targets: [groupRepresentative.output.target],
-      },
+    const outputOptions = buildOutputConfigs(
+      bundleConfig,
+      representative,
       buildContext,
       dts,
     )
@@ -334,9 +288,9 @@ async function buildMergedConfig(
             return normalizePath(relative(dir, file))
           },
         },
-        primary.items.map((item) => item.exportCondition.source),
+        primary.items.map((item) => item.source),
         outputFilesBySource,
-        groupRepresentative.output.target,
+        representative.target,
       ),
     )
   }

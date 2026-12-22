@@ -275,4 +275,59 @@ describe('collectEntriesFromParsedExports', () => {
     // The private module's targets live on its entry, not in the map.
     expect([...declared]).toEqual(snapshot)
   })
+
+  it('should build an output from the source of its condition', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'bunchee-entries-'))
+    created.push(root)
+    for (const file of [
+      'index.ts',
+      'index.react-server.ts',
+      'foo/index.ts',
+      'foo/index.development.ts',
+      'bar.browser.ts',
+    ]) {
+      mkdirSync(path.dirname(path.join(root, 'src', file)), { recursive: true })
+      writeFileSync(path.join(root, 'src', file), '')
+    }
+    const target = (file: string, condition: string) => ({
+      path: file,
+      conditions: [condition],
+    })
+    const entries = await collectEntriesFromParsedExports(
+      root,
+      new Map([
+        [
+          './index',
+          [
+            target('index.server.js', 'react-server'),
+            target('index.browser.js', 'browser'),
+            target('index.js', 'default'),
+          ],
+        ],
+        [
+          './foo',
+          [target('foo.dev.js', 'development'), target('foo.js', 'default')],
+        ],
+        ['./bar.browser', [target('bar.browser.js', 'default')]],
+        ['./bar', [target('bar.js', 'default')]],
+      ]),
+      { name: 'pkg', type: 'module' },
+      undefined,
+    )
+    const sources = Object.values(entries).flatMap((entry) =>
+      entry.targets.map(({ path: file }) => [
+        file,
+        path.relative(path.join(root, 'src'), entry.source).replace(/\\/g, '/'),
+      ]),
+    )
+    expect(Object.fromEntries(sources)).toEqual({
+      'index.server.js': 'index.react-server.ts',
+      'index.browser.js': 'index.ts',
+      'index.js': 'index.ts',
+      'foo.dev.js': 'foo/index.development.ts',
+      'foo.js': 'foo/index.ts',
+      'bar.browser.js': 'bar.browser.ts',
+      // `bar.js` has no source: the one for browsers is not for everyone.
+    })
+  })
 })

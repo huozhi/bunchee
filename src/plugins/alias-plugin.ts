@@ -1,5 +1,6 @@
 import { OutputOptions, Plugin } from 'rollup'
-import { Entries, ParsedExportCondition } from '../types'
+import type { Entries } from '../types'
+import type { OutputTarget } from '../exports'
 import { dirname, relative, resolve } from 'path'
 import { posixRelativify } from '../lib/format'
 import { getSpecialExportTypeFromConditionNames } from '../entries'
@@ -152,22 +153,20 @@ export function buildSourceToBundleMap({
   entries,
   format,
   isESMPkg,
-  exportCondition,
+  target,
   dts,
 }: {
   entries: Entries
   format: OutputOptions['format']
   isESMPkg: boolean
-  exportCondition: ParsedExportCondition
+  /** The output being built, whose conditions pick between the siblings'. */
+  target: OutputTarget
   dts: boolean
 }): Map<string, string> {
-  const currentConditionNames = new Set(
-    exportCondition.targets[0]?.conditions ?? [],
-  )
   // <imported source file path>: <relative path to source's bundle>
   const sourceToRelativeBundleMap = new Map<string, string>()
   const specialCondition = getSpecialExportTypeFromConditionNames(
-    currentConditionNames,
+    new Set(target.conditions),
   )
   for (const [, exportCondition] of Object.entries(entries)) {
     const exportMapEntries = exportCondition.targets.map((target) => ({
@@ -222,7 +221,7 @@ export function buildSourceToBundleMap({
 
 // Alias entry key to dist bundle path
 export function aliasEntries({
-  exportCondition,
+  target,
   entries,
   isESMPkg,
   format,
@@ -233,7 +232,7 @@ export function aliasEntries({
   entries: Entries
   format: OutputOptions['format']
   isESMPkg: boolean
-  exportCondition: ParsedExportCondition
+  target: OutputTarget
   dts: boolean
   cwd: string
   /**
@@ -247,7 +246,7 @@ export function aliasEntries({
     entries,
     format,
     isESMPkg,
-    exportCondition,
+    target,
     dts,
   })
 

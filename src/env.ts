@@ -1,11 +1,11 @@
-import { ParsedExportCondition } from './types'
+import type { OutputTarget } from './exports'
 
 /**
  * @return {Record<string, string>} env { 'process.env.<key>': '<value>' }
  */
 export function getDefinedInlineVariables(
   envs: string[],
-  parsedExportCondition: ParsedExportCondition,
+  target: OutputTarget,
 ): Record<string, string> {
   const envVars = envs.reduce((acc: Record<string, string>, key) => {
     const value = process.env[key]
@@ -15,9 +15,7 @@ export function getDefinedInlineVariables(
     return acc
   }, {})
 
-  const exportConditionNames = new Set(
-    parsedExportCondition.targets.flatMap((target) => target.conditions),
-  )
+  const exportConditionNames = new Set(target.conditions)
 
   // For development and production convention, we override the NODE_ENV value
   if (exportConditionNames.has('development')) {

@@ -1,11 +1,7 @@
 import type { Plugin } from 'rollup'
 import { type Options as SwcOptions } from '@swc/core'
-import {
-  BuildContext,
-  BundleOptions,
-  CustomRollupInputOptions,
-  ParsedExportCondition,
-} from '../types'
+import { BuildContext, BundleOptions, CustomRollupInputOptions } from '../types'
+import type { Output } from '../exports'
 import { isBinExportPath, isESModulePackage, isNotNull } from '../utils'
 import { normalizeExportPath } from '../entries'
 import { getDefinedInlineVariables } from '../env'
@@ -91,9 +87,9 @@ function createDtsPlugin(
 }
 
 export async function buildInputConfig(
-  entry: string,
   bundleConfig: BundleOptions,
-  exportCondition: ParsedExportCondition,
+  /** An output of the graph, as all of them take the same input options. */
+  { source: entry, file, format, target }: Output,
   buildContext: BuildContext,
   dts: boolean,
   /**
@@ -146,7 +142,7 @@ export async function buildInputConfig(
 
   const inlineDefinedValues = getDefinedInlineVariables(
     bundleConfig.env || [],
-    exportCondition,
+    target,
   )
 
   const { useTypeScript } = buildContext
@@ -190,8 +186,8 @@ export async function buildInputConfig(
 
   const aliasFormat = getAliasFormat({
     dts,
-    file: bundleConfig.file,
-    format: bundleConfig.format,
+    file,
+    format,
     isESMPkg: isESModulePackage(pkg.type),
   })
 
@@ -199,7 +195,7 @@ export async function buildInputConfig(
     entries,
     format: aliasFormat,
     isESMPkg: isESModulePackage(pkg.type),
-    exportCondition,
+    target,
     dts,
     cwd,
     // The plugin only rewrites references to entries this build does not
@@ -210,7 +206,7 @@ export async function buildInputConfig(
     buildContext,
     dts,
     mergedInputs,
-    exportCondition.targets[0],
+    target,
   )
   const undeclaredImports = undeclaredImportsPlugin({
     cwd,
