@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'fs'
 import { resolve } from 'path'
+import { makeLegalIdentifier } from '@rollup/pluginutils'
 import type { Plugin } from 'rollup'
 import type { DeclarationEmitter } from './emit'
 import {
@@ -196,7 +197,19 @@ function jsonDeclaration(json: string): string {
   } catch {
     value = undefined
   }
-  return `declare const _default: ${jsonType(value, '')};\nexport default _default;\n`
+  const lines = [
+    `declare const _default: ${jsonType(value, '')};`,
+    'export default _default;',
+  ]
+  // Each property that is a valid name can be imported by it, which is also
+  // how the JavaScript of a JSON module is written.
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const [key, item] of Object.entries(value)) {
+      if (key === '_default' || makeLegalIdentifier(key) !== key) continue
+      lines.push(`export declare const ${key}: ${jsonType(item, '')};`)
+    }
+  }
+  return lines.join('\n') + '\n'
 }
 
 function jsonType(value: unknown, indent: string): string {
