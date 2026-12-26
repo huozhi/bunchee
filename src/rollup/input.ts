@@ -20,6 +20,7 @@ import { rawContent } from '../plugins/raw-plugin'
 import { aliasEntries, getAliasFormat } from '../plugins/alias-plugin'
 import { prependShebang } from '../plugins/prepend-shebang'
 import { swcHelpersWarningPlugin } from '../plugins/swc-helpers-warning-plugin'
+import { renamedImportsPlugin } from '../plugins/renamed-imports-plugin'
 import { undeclaredImportsPlugin } from '../plugins/undeclared-imports-plugin'
 import { swc, toSwcTarget } from '../plugins/swc'
 import { createDeclarationEmitter, dts } from '../dts'
@@ -243,6 +244,7 @@ export async function buildInputConfig(
       : [
           ...modePlugins,
           ...commonPlugins,
+          !!bundleConfig.watch && renamedImportsPlugin(),
           preserveDirectives(),
           aliasPlugin,
           inlineCss({
