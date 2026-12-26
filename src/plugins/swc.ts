@@ -169,6 +169,11 @@ export function swc({
 
   return {
     name: 'swc',
+    // Files appear and are renamed between the builds of watch mode.
+    buildStart() {
+      exists.clear()
+      directories.clear()
+    },
     // Resolves relative imports the way TypeScript does: with no extension, a
     // `.js` one standing for the `.ts` source, or a directory's index.
     async resolveId(id, importer) {
