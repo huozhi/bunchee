@@ -15,6 +15,8 @@ export function unbundledNativeAddon(): Plugin {
     async load(id) {
       if (!id.startsWith(prefix)) return null
       const file = id.slice(prefix.length)
+      // The module is virtual, so rollup does not watch the binary itself.
+      this.addWatchFile(file)
       const reference = this.emitFile({
         type: 'asset',
         fileName: basename(file),

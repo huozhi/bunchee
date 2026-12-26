@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { resolve } from 'path'
 import type { PreRenderedChunk } from 'rollup'
+import { createClaimRegistry } from './claims'
 import {
   createUnbundleFileNames,
   getConditionSuffix,
@@ -130,7 +131,7 @@ describe('unbundle output paths', () => {
       srcRoot,
       ext: '.js',
       suffix: '',
-      registry: new Map(),
+      claims: createClaimRegistry().forOutput('esm'),
       outputFilesBySource: new Map([
         ['entry', resolve(dir, 'node_modules/entry.js')],
       ]),
@@ -153,14 +154,14 @@ function chunk(id: string, isEntry = false): PreRenderedChunk {
 }
 
 test('R1/R6: honors exports paths and detects collisions across naming callbacks', () => {
-  const registry = new Map<string, string>()
+  const registry = createClaimRegistry()
   const names = () =>
     createUnbundleFileNames({
       dir,
       srcRoot,
       ext: '.js',
       suffix: '.react-server',
-      registry,
+      claims: registry.forOutput('esm'),
       outputFilesBySource: new Map([
         [resolve(srcRoot, 'foo.ts'), resolve(dir, 'bar.react-server.js')],
       ]),
@@ -182,7 +183,7 @@ test('R6: refuses extension collisions instead of allowing Rollup numeric suffix
     srcRoot,
     ext: '.js',
     suffix: '',
-    registry: new Map(),
+    claims: createClaimRegistry().forOutput('esm'),
     outputFilesBySource: new Map(),
   })
   names(chunk(resolve(srcRoot, 'a.ts')))
@@ -203,4 +204,25 @@ test('R7: refuses an output root itself nested under node_modules', () => {
   ).toThrow(
     expect.objectContaining({ name: 'BUNCHEE_UNBUNDLE_OUTPUT_CONFLICT' }),
   )
+})
+
+test('R6: refuses one file for two formats of a module', () => {
+  const registry = createClaimRegistry()
+  const file = resolve(dir, 'utils.js')
+  const module = resolve(srcRoot, 'utils.ts')
+  registry.forOutput('esm').claim(file, module, dir)
+  expect(() => registry.forOutput('esm').claim(file, module, dir)).not.toThrow()
+  expect(() => registry.forOutput('cjs').claim(file, module, dir)).toThrow(
+    /as both esm and cjs/,
+  )
+})
+
+test('R8: a rebuild gives up the files of the build before it', () => {
+  const claims = createClaimRegistry().forOutput('esm')
+  // Both exist on disk, so only the reset can make room for the second.
+  const file = resolve(dir, 'a.js')
+  claims.claim(file, __filename, dir)
+  expect(() => claims.claim(file, resolve(srcRoot, 'a.ts'), dir)).toThrow()
+  claims.reset()
+  expect(() => claims.claim(file, resolve(srcRoot, 'a.ts'), dir)).not.toThrow()
 })

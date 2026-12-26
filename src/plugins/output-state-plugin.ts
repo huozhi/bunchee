@@ -20,7 +20,13 @@ import {
 type FileState = [string, string, number]
 export type SizeStats = Map<string, FileState[]>
 /** A written file that is not a public entry: a shared chunk or an asset. */
-export type InternalFile = { source: string; bytes: number; asset: boolean }
+export type InternalFile = {
+  /** Path in the output directory. */
+  fileName: string
+  source: string
+  bytes: number
+  asset: boolean
+}
 export type OutputState = ReturnType<typeof createOutputState>
 
 // Example: @foo/bar -> bar
@@ -95,6 +101,7 @@ function createOutputState({
               if (summarizeInternal) {
                 const code = chunk.type === 'chunk' ? chunk.code : chunk.source
                 internalFiles.set(filePath, {
+                  fileName,
                   source:
                     chunk.type === 'chunk'
                       ? (chunk.facadeModuleId ?? fileName)

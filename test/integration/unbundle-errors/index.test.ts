@@ -21,22 +21,29 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-test.each([
-  [['--watch'], 'BUNCHEE_UNBUNDLE_WATCH_UNSUPPORTED'],
-  [['-o', 'dist/output.js'], 'BUNCHEE_UNBUNDLE_SINGLE_OUTPUT'],
-] as const)('rejects incompatible options %s with %s', async (args, error) => {
-  const result = await bunchee.run(dir, { args: ['--unbundle', ...args] })
+test('rejects a single output file', async () => {
+  const result = await bunchee.run(dir, {
+    args: ['--unbundle', '-o', 'dist/output.js'],
+  })
   expect(result.code).not.toBe(0)
-  expect(result.stderr).toContain(error)
+  expect(result.stderr).toContain('BUNCHEE_UNBUNDLE_SINGLE_OUTPUT')
 })
 
-test('rejects local modules outside the source root', async () => {
+test('rejects modules of no named package', async () => {
+  // The closest package.json of the module is a workspace root without a name.
+  const app = path.join(dir, 'app')
+  await mkdir(path.join(app, 'src'), { recursive: true })
+  await writeFile(path.join(dir, 'package.json'), '{ "private": true }')
+  await writeFile(
+    path.join(app, 'package.json'),
+    '{ "name": "app", "type": "module", "exports": "./dist/index.js" }',
+  )
   await writeFile(path.join(dir, 'outside.js'), 'export const value = 1')
   await writeFile(
-    path.join(dir, 'src/index.js'),
-    "export { value } from '../outside.js'",
+    path.join(app, 'src/index.js'),
+    "export { value } from '../../outside.js'",
   )
-  const result = await bunchee.run(dir, { args: ['--unbundle'] })
+  const result = await bunchee.run(app, { args: ['--unbundle'] })
   expect(result.code).not.toBe(0)
   expect(result.stderr).toContain('BUNCHEE_UNBUNDLE_OUTSIDE_ROOT')
   expect(result.stderr).toContain('outside.js')
@@ -114,12 +121,12 @@ test('the Node API exposes unbundle, its error names, and switches modes cleanly
       found.push(existsSync(cwd + '/dist/helper.js'));
     }
     console.log(JSON.stringify(found));
-    try { await bundle('', { cwd, unbundle: true, watch: true }) }
+    try { await bundle('', { cwd, unbundle: true, file: 'dist/index.js' }) }
     catch (error) { console.log(error.name) }
   `,
   ])
   const lines = stdout.trim().split('\n')
   // Build notices may precede the results.
   expect(lines.at(-2)).toBe('[true,false,true]')
-  expect(lines.at(-1)).toBe('BUNCHEE_UNBUNDLE_WATCH_UNSUPPORTED')
+  expect(lines.at(-1)).toBe('BUNCHEE_UNBUNDLE_SINGLE_OUTPUT')
 })

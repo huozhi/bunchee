@@ -186,7 +186,7 @@ try {
   })
   assert.equal(binOutput.trim(), 'packed-bunchee-bin')
 
-  // The packed CLI also runs the experimental unbundle mode. Its output
+  // The packed CLI also runs the unbundle mode. Its output
   // rules are covered by test/integration/unbundle-*; this only checks the
   // published package can drive it.
   await mkdir(path.join(consumerDir, 'src/utils'))

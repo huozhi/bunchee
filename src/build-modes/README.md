@@ -1,8 +1,8 @@
 # Build modes
 
 `index.ts` selects a mode once per build. `bundled.ts` describes the existing
-bundled behavior; `unbundle/` owns the experimental mode, including its path
-registry, plugins, validation, and compact reporter.
+bundled behavior; `unbundle/` owns the one-file-per-module mode, including
+its output claims, package paths, plugins and validation.
 
 The shared pipeline discovers entries, plans graphs, and runs Rollup. It calls
 `BuildMode` policies instead of checking feature flags. `prepareEntries` captures

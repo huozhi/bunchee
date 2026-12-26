@@ -15,7 +15,7 @@ const out = bunchee.once(__dirname, {
 test('resources, vendored dependencies, and virtual helpers get stable names', async () => {
   expect(out.code).toBe(0)
   expect(out.stdout).toContain(
-    '1 module from node_modules was inlined to _vendor/',
+    '1 module from other packages was inlined to _vendor/',
   )
   // Exact names: virtual modules wrap absolute paths, and none of them may
   // leak into a published file name.
