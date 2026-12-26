@@ -473,7 +473,7 @@ bunchee --minify --no-sourcemap`}</CodeBlock>
       },
       {
         id: 'unbundle',
-        title: 'Unbundle (experimental)',
+        title: 'Unbundle',
         body: (
           <>
             <p>
@@ -485,10 +485,17 @@ src/index.ts         ->  dist/index.js         dist/index.cjs
 src/utils/format.ts  ->  dist/utils/format.js  dist/utils/format.cjs`}</CodeBlock>
             <ul>
               <li>
-                Needs <code>exports</code> or <code>bin</code>.
+                Needs <code>exports</code> or <code>bin</code>, which define the
+                output paths, so <code>--output</code> does not apply.
               </li>
               <li>
-                Does not support <code>--watch</code> or <code>--output</code>.
+                Bundled dependencies and workspace packages go to{' '}
+                <code>_vendor/</code>, and files of the package outside{' '}
+                <code>src</code> to <code>_root/</code>.
+              </li>
+              <li>
+                ESM and CommonJS outputs need different extensions or
+                directories.
               </li>
               <li>
                 Set <code>sideEffects</code> in <code>package.json</code> to

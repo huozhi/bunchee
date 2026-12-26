@@ -3,12 +3,14 @@ import type { PreRenderedChunk } from 'rollup'
 import type { OutputTarget } from '../../exports'
 import { specialExportConventions } from '../../constants'
 import { normalizePath } from '../../utils'
+import type { OutputClaims } from './claims'
+import { createPackagePaths, type PackagePaths } from './packages'
 
 export function unbundleError(name: string, message: string): Error {
   return Object.assign(new Error(message), { name })
 }
 
-function assertPublishable(file: string, dir: string): void {
+export function assertPublishable(file: string, dir: string): void {
   if (
     [normalizePath(dir), normalizePath(relative(dir, file))].some((part) =>
       part.split('/').includes('node_modules'),
@@ -21,27 +23,19 @@ function assertPublishable(file: string, dir: string): void {
   }
 }
 
-export function claimUnbundleOutput(
-  registry: Map<string, string>,
-  file: string,
-  moduleId: string,
-  dir: string,
-): void {
-  assertPublishable(file, dir)
-  const previous = registry.get(file)
-  if (previous !== undefined && previous !== moduleId) {
-    throw unbundleError(
-      'BUNCHEE_UNBUNDLE_OUTPUT_CONFLICT',
-      `Unbundle modules "${previous}" and "${moduleId}" both write "${file}". Rename a source file or change an exports output path.`,
-    )
-  }
-  registry.set(file, moduleId)
+export const VENDOR_DIR = '_vendor/'
+
+type Roots = {
+  srcRoot: string
+  /** Package root. */
+  rootDir?: string
+  packages: PackagePaths
 }
 
 function outsideRootError(id: string, srcRoot: string): Error {
   return unbundleError(
     'BUNCHEE_UNBUNDLE_OUTSIDE_ROOT',
-    `Unbundle module "${id}" is outside source root "${srcRoot}". Move it into the package source root or externalize it as a dependency.`,
+    `Unbundle module "${id}" is outside source root "${srcRoot}", and not in a package with a name to publish it under. Move it into the source root, or add a "name" to the package.json it belongs to.`,
   )
 }
 
@@ -56,25 +50,27 @@ function isInside(root: string, id: string): boolean {
 }
 
 /**
- * The publishable name of a real file: `_vendor/<pkg>/...` for dependencies,
- * a path relative to the source root otherwise. Files outside the source root
- * are an error for real modules, and fall back to a path relative to the
- * package root when they only name a virtual module.
+ * The publishable name of a real file: a path relative to the source root, or
+ * for a file outside of it, `_vendor/<pkg>/...` when it belongs to another
+ * package and `_root/...` when it belongs to this one, like `package.json`.
+ * Files of no package are an error for real modules, and fall back to their
+ * base name when they only name a virtual module.
  */
 function logicalPath(
   id: string,
-  srcRoot: string,
-  rootDir: string | undefined,
+  { srcRoot, rootDir, packages }: Roots,
   strict: boolean,
 ): string {
-  const normalized = normalizePath(id)
-  const vendor = normalized.lastIndexOf('/node_modules/')
-  if (vendor !== -1)
-    return '_vendor/' + normalized.slice(vendor + '/node_modules/'.length)
+  const installed = packages.installed(id)
+  if (installed) return VENDOR_DIR + installed
   if (isInside(srcRoot, id)) return normalizePath(relative(srcRoot, id))
+  const workspace = packages.workspace(id, rootDir)
+  if (workspace) return VENDOR_DIR + workspace
+  if (rootDir && isInside(rootDir, id)) {
+    const path = normalizePath(relative(rootDir, id))
+    return strict ? '_root/' + path : path
+  }
   if (strict) throw outsideRootError(id, srcRoot)
-  if (rootDir && isInside(rootDir, id))
-    return normalizePath(relative(rootDir, id))
   return basename(id)
 }
 
@@ -85,19 +81,13 @@ function logicalPath(
  * on every machine and never leak the build directory, then flatten the rest
  * into a portable file name.
  */
-function virtualName(
-  moduleId: string,
-  srcRoot: string,
-  rootDir: string | undefined,
-): string {
+function virtualName(moduleId: string, roots: Roots): string {
   const raw = moduleId.slice(1)
   const match = /^(.*?)((?:(?<![A-Za-z])[A-Za-z]:)?[\\/][^?]*)(\?.*)?$/.exec(
     raw,
   )
   const logical = match
-    ? match[1] +
-      logicalPath(match[2], srcRoot, rootDir, false) +
-      (match[3] ?? '')
+    ? match[1] + logicalPath(match[2], roots, false) + (match[3] ?? '')
     : raw
   return '_virtual/' + logical.replace(/[\x00-\x1f<>:"/\\|?*]/g, '_')
 }
@@ -107,20 +97,21 @@ export function getUnbundleOutputPath({
   dir,
   srcRoot,
   rootDir,
+  packages = createPackagePaths(),
   ext,
   suffix,
-}: {
+}: Omit<Roots, 'packages'> & {
   moduleId: string
   dir: string
-  srcRoot: string
-  /** Package root, used only to name virtual modules wrapping outside files. */
-  rootDir?: string
+  /** Shared by every output of a build, so a package has one name in all. */
+  packages?: PackagePaths
   ext: string
   suffix: string
 }): string {
+  const roots = { srcRoot, rootDir, packages }
   let name = moduleId.startsWith('\0')
-    ? virtualName(moduleId, srcRoot, rootDir)
-    : logicalPath(moduleId.split('?')[0], srcRoot, rootDir, true)
+    ? virtualName(moduleId, roots)
+    : logicalPath(moduleId.split('?')[0], roots, true)
   name = name.replace(/(?:\.d\.[cm]?ts|\.[cm]?[jt]sx?)$/, '')
   const file = resolve(dir, name + suffix + ext)
   assertPublishable(file, dir)
@@ -132,17 +123,19 @@ export function createUnbundleFileNames({
   srcRoot,
   outputFilesBySource,
   rootDir,
+  packages,
   ext,
   suffix,
-  registry,
+  claims,
 }: {
   dir: string
   srcRoot: string
   rootDir?: string
+  packages?: PackagePaths
   outputFilesBySource: Map<string, string>
   ext: string
   suffix: string
-  registry: Map<string, string>
+  claims: OutputClaims
 }): (chunk: PreRenderedChunk) => string {
   return (chunk) => {
     const id = chunk.facadeModuleId
@@ -159,10 +152,11 @@ export function createUnbundleFileNames({
         dir,
         srcRoot,
         rootDir,
+        packages,
         ext,
         suffix,
       })
-    claimUnbundleOutput(registry, file, id, dir)
+    claims.claim(file, id, dir)
     return normalizePath(relative(dir, file))
   }
 }

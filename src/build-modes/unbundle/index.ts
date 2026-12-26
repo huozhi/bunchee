@@ -1,44 +1,51 @@
 import fs from 'fs'
 import { dirname, resolve, sep } from 'path'
 import { SRC } from '../../constants'
-import type { BundleConfig, Entries } from '../../types'
+import type { OutputOptions } from 'rollup'
+import type { BundleConfig, Entries, PackageMetadata } from '../../types'
 import type { BuildMode } from '../types'
 import { bundledMode } from '../bundled'
 import { commonRootDir } from '../../lib/common-root'
 import { logger } from '../../logger'
-import { normalizePath } from '../../utils'
+import { getOutputs } from '../../exports'
+import { createClaimRegistry } from './claims'
+import { createPackagePaths } from './packages'
 import {
   createUnbundleFileNames,
   getConditionSuffix,
   unbundleError,
+  VENDOR_DIR,
 } from './paths'
-import { unbundleOutputGuard } from './output-guard'
+import { unbundleConflictErrors, unbundleOutputGuard } from './output-guard'
 import { unbundledNativeAddon } from './native-addon'
 import { createOutputState } from '../../plugins/output-state-plugin'
 
 /** All unbundle policy and per-build state live behind this adapter. */
 export function createUnbundleMode(options: BundleConfig): BuildMode {
-  if (options.watch)
-    throw unbundleError(
-      'BUNCHEE_UNBUNDLE_WATCH_UNSUPPORTED',
-      'Unbundle does not support watch mode yet. Remove --watch or --unbundle.',
-    )
   if (options.file)
     throw unbundleError(
       'BUNCHEE_UNBUNDLE_SINGLE_OUTPUT',
       'Unbundle needs package.json exports to define output paths. Remove -o/--output.',
     )
 
-  const registry = new Map<string, string>()
+  const claims = createClaimRegistry({ watch: options.watch })
+  const packages = createPackagePaths()
+  let manifest: PackageMetadata = {}
   // Build-wide roots. Every graph maps a module to the same path, so a graph
   // whose entries all live in a subdirectory (a `react-server` subpath, say)
   // still places shared modules where the default graph does.
   let rootDir: string | undefined
   let srcRoot: string | undefined
-  /** Output extension -> deepest directory holding every entry file with it. */
+  /**
+   * Output format and extension -> deepest directory holding every such entry
+   * file. Keyed by both, as `dist/es/index.js` and `dist/cjs/index.js` need
+   * internal modules of their own.
+   */
   const outRoots = new Map<string, string>()
   const outputExtension = (file: string) =>
     /\.d\.[cm]?ts$|\.[cm]?js$/.exec(file)?.[0] ?? ''
+  const outputKind = (format: OutputOptions['format'], ext: string) =>
+    `${format}|${ext}`
   const computeRoots = (entries: Entries) => {
     const cwd = rootDir ?? process.cwd()
     const sources = Object.values(entries).map((entry) => entry.source)
@@ -51,20 +58,23 @@ export function createUnbundleMode(options: BundleConfig): BuildMode {
         ? [conventional]
         : []),
     ])
-    const dirsByExt = new Map<string, string[]>()
-    for (const entry of Object.values(entries))
-      for (const target of entry.targets) {
-        const ext = outputExtension(target.path)
-        if (!ext) continue
-        const dirs = dirsByExt.get(ext) ?? []
-        dirs.push(dirname(resolve(cwd, target.path)))
-        dirsByExt.set(ext, dirs)
-      }
+    const dirsByKind = new Map<string, string[]>()
+    for (const { file, format } of [
+      ...getOutputs(entries, manifest, cwd, false),
+      ...getOutputs(entries, manifest, cwd, true),
+    ]) {
+      const ext = outputExtension(file)
+      if (!ext) continue
+      const kind = outputKind(format, ext)
+      const dirs = dirsByKind.get(kind) ?? []
+      dirs.push(dirname(file))
+      dirsByKind.set(kind, dirs)
+    }
     outRoots.clear()
-    for (const [ext, dirs] of dirsByExt) outRoots.set(ext, commonRootDir(dirs))
+    for (const [kind, dirs] of dirsByKind)
+      outRoots.set(kind, commonRootDir(dirs))
   }
   return {
-    // Shards would concurrently emit the same internal modules.
     resolveInput(cwd, entry) {
       rootDir = fs.existsSync(cwd) ? fs.realpathSync(cwd) : cwd
       return {
@@ -73,6 +83,7 @@ export function createUnbundleMode(options: BundleConfig): BuildMode {
       }
     },
     validatePackage(pkg) {
+      manifest = pkg
       if (!pkg.exports && !pkg.bin)
         throw unbundleError(
           'BUNCHEE_UNBUNDLE_NO_EXPORTS',
@@ -108,19 +119,21 @@ export function createUnbundleMode(options: BundleConfig): BuildMode {
     ],
     oneOutputPerSource: true,
     inputPlugins() {
-      return [unbundleOutputGuard(registry)]
+      return [unbundleConflictErrors()]
     },
     nativeAddonPlugin: unbundledNativeAddon,
     configureOutput(output, _sources, files, target) {
       const ext = outputExtension(target.path)
       const dir = commonRootDir([
-        outRoots.get(ext) ?? output.dir!,
+        outRoots.get(outputKind(output.format, ext)) ?? output.dir!,
         ...[...files.values()].map(dirname),
       ])
+      const chunkClaims = claims.forOutput(output.format)
       const preserved = {
         ...output,
         dir,
         preserveModules: true,
+        plugins: [unbundleOutputGuard(chunkClaims, claims.forOutput())],
         entryFileNames: createUnbundleFileNames({
           dir,
           srcRoot: srcRoot!,
@@ -128,7 +141,8 @@ export function createUnbundleMode(options: BundleConfig): BuildMode {
           outputFilesBySource: files,
           ext,
           suffix: getConditionSuffix(target),
-          registry,
+          packages,
+          claims: chunkClaims,
         }),
       }
       delete preserved.manualChunks
@@ -139,16 +153,12 @@ export function createUnbundleMode(options: BundleConfig): BuildMode {
       const vendored = new Set(
         pluginContext.outputState
           .getInternalFiles()
-          .map((file) => file.source)
-          .filter(
-            (source) =>
-              !source.startsWith('\0') &&
-              normalizePath(source).includes('/node_modules/'),
-          ),
+          .filter((file) => file.fileName.startsWith(VENDOR_DIR))
+          .map((file) => file.source),
       ).size
       if (vendored)
         logger.info(
-          `${vendored} ${vendored === 1 ? 'module' : 'modules'} from node_modules ${vendored === 1 ? 'was' : 'were'} inlined to _vendor/`,
+          `${vendored} ${vendored === 1 ? 'module' : 'modules'} from other packages ${vendored === 1 ? 'was' : 'were'} inlined to _vendor/`,
         )
       // A hint, not a problem: without the field, consumers simply treat every
       // module as side-effectful, which is safe.

@@ -1,10 +1,12 @@
 import type { Plugin } from 'rollup'
 import { resolve } from 'path'
-import { claimUnbundleOutput, unbundleError } from './paths'
+import type { OutputClaims } from './claims'
+import { unbundleError } from './paths'
 
-export function unbundleOutputGuard(registry: Map<string, string>): Plugin {
+/** Turns the conflicts rollup only logs into errors. */
+export function unbundleConflictErrors(): Plugin {
   return {
-    name: 'unbundle-output-paths',
+    name: 'unbundle-conflict-errors',
     onLog(_level, log) {
       if (log.code === 'FILE_NAME_CONFLICT')
         throw unbundleError(
@@ -12,9 +14,26 @@ export function unbundleOutputGuard(registry: Map<string, string>): Plugin {
           `${log.message} Rename the conflicting asset or exports path.`,
         )
     },
-    // Chunks are claimed while they are named (createUnbundleFileNames), before
-    // Rollup could deconflict them with a numeric suffix. Assets are named by
-    // the plugins that emit them, so claim them once the bundle is complete.
+  }
+}
+
+/**
+ * An output plugin, as each output has claims of its own. Chunks are claimed
+ * while they are named (createUnbundleFileNames), before Rollup could
+ * deconflict them with a numeric suffix. Assets are named by the plugins that
+ * emit them, so they are claimed once the bundle is complete.
+ */
+export function unbundleOutputGuard(
+  chunks: OutputClaims,
+  assets: OutputClaims,
+): Plugin {
+  return {
+    name: 'unbundle-output-paths',
+    // Comes before any chunk of the output is named, in every rebuild.
+    renderStart() {
+      chunks.reset()
+      assets.reset()
+    },
     generateBundle: {
       order: 'post',
       handler(options, bundle) {
@@ -25,12 +44,7 @@ export function unbundleOutputGuard(registry: Map<string, string>): Plugin {
             ? file.originalFileNames
             : [`asset:${file.fileName}`]
           for (const owner of owners)
-            claimUnbundleOutput(
-              registry,
-              resolve(dir, file.fileName),
-              owner,
-              dir,
-            )
+            assets.claim(resolve(dir, file.fileName), owner, dir)
         }
       },
     },

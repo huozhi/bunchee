@@ -107,7 +107,7 @@ Commands: `bunchee [entry] [options]`, `bunchee prepare [--cjs]`, `bunchee lint`
 - `--dts-bundle`: inline types from packages that are not external
 - `--tsconfig <file>`: path to the tsconfig file
 - `--no-clean`: keep existing files in the output directory
-- `--unbundle`: emit one file per source module (experimental)
+- `--unbundle`: emit one file per source module
 - `--success <cmd>`: command to run after a successful build; with `--watch`, it runs again after each rebuild, and a command that is still running is stopped first
 - `--cwd <dir>`: project directory
 
@@ -161,9 +161,9 @@ Files and directories whose names start with an underscore, such as `src/_contex
 
 bunchee uses the first of these that is set: `compilerOptions.target` in tsconfig.json; `browserslist` in package.json, for the browser runtime; `--target`, es2022 by default.
 
-## Unbundle (experimental)
+## Unbundle
 
-`bunchee --unbundle` writes one output file per source module that the exports reach. It requires `exports` or `bin`, and does not support `--watch` or `--output`. Bundled dependencies go to `_vendor/` and generated modules to `_virtual/`.
+`bunchee --unbundle` writes one output file per source module that the exports reach. It requires `exports` or `bin`, works with `--watch`, and does not support `--output`. Bundled dependencies and workspace packages go to `_vendor/<package>/`, files of the package outside `src` to `_root/`, and generated modules to `_virtual/`. ESM and CommonJS outputs need different extensions or directories.
 
 ## Lint
 
