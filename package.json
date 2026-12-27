@@ -45,7 +45,9 @@
   ],
   "files": [
     "dist",
-    "*.md"
+    "*.md",
+    "!AGENTS.md",
+    "!CLAUDE.md"
   ],
   "engines": {
     "node": ">=22.12.0"
