@@ -4,7 +4,8 @@ on:
   push:
     tags:
       - 'v*'
-  pull_request_target:
+  # GitHub blocks pull_request_target on public repositories by default.
+  pull_request:
     types:
       - opened
       - reopened
@@ -15,7 +16,8 @@ permissions:
 
 jobs:
   auto_label:
-    if: github.event_name == 'pull_request_target'
+    # Pull requests from forks get a read-only token, so they need labels added by hand.
+    if: github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     permissions:
       contents: read
